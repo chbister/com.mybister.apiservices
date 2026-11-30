@@ -1,0 +1,32 @@
+{
+  "hasMoreResults": true,
+  "requisitionList": [
+    {
+      "id": "293847",
+      "requisitionNo": "MB-2026-1234",
+      "title": "Software Engineer (m/w/d) Embedded Systems",
+      "teaser": "Wir suchen Verstärkung für unser Embedded-Team in Stuttgart.",
+      "postedDate": "2026-11-01T00:00:00.000",
+      "primaryLocation": "Stuttgart-Untertürkheim",
+      "additionalLocations": ["Berlin"],
+      "jobCategory": "Engineering",
+      "jobType": "Permanent",
+      "jobSchedule": "Full-time",
+      "jobShift": "Day",
+      "applyUrl": "https://tas-daimler.taleo.net/careersection/jobview.ftl?job=293847"
+    },
+    {
+      "id": "293848",
+      "requisitionNo": "MB-2026-1235",
+      "title": "Projektleiter Fahrzeugentwicklung (m/w/d)",
+      "postedDate": "2026-11-03",
+      "primaryLocation": "Sindelfingen",
+      "additionalLocations": [],
+      "jobCategory": "Project Management",
+      "jobType": "Permanent",
+      "jobSchedule": "Full-time",
+      "applyUrl": "https://tas-daimler.taleo.net/careersection/jobview.ftl?job=293848"
+    }
+  ],
+  "columnFieldConfig": []
+}

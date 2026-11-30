@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Karriere bei Acme</title>
+  <script type="application/ld+json">
+  [
+    {
+      "@context": "https://schema.org",
+      "@type": "JobPosting",
+      "title": "Data Engineer (m/w/d)",
+      "description": "<p>Wir bauen unsere <b>Data Platform</b> weiter.</p>",
+      "datePosted": "2026-11-02",
+      "validThrough": "2027-01-15",
+      "employmentType": "FULL_TIME",
+      "directApply": true,
+      "url": "https://acme.example/jobs/data-engineer",
+      "identifier": {
+        "@type": "PropertyValue",
+        "name": "Acme",
+        "value": "DE-4711"
+      },
+      "hiringOrganization": {
+        "@type": "Organization",
+        "name": "Acme GmbH"
+      },
+      "jobLocation": {
+        "@type": "Place",
+        "address": {
+          "@type": "PostalAddress",
+          "streetAddress": "Musterstr. 1",
+          "addressLocality": "Hamburg",
+          "addressRegion": "HH",
+          "addressCountry": "DE"
+        }
+      },
+      "baseSalary": {
+        "@type": "MonetaryAmount",
+        "currency": "EUR",
+        "value": {
+          "@type": "QuantitativeValue",
+          "minValue": 60000,
+          "maxValue": 80000,
+          "unitText": "YEAR"
+        }
+      },
+      "inLanguage": "de",
+      "responsibilities": "<ul><li>Data-Pipelines bauen</li></ul>",
+      "qualifications": "<ul><li>Python</li><li>SQL</li></ul>",
+      "benefits": "<ul><li>Remote-Arbeit</li><li>Lernbudget</li></ul>"
+    }
+  ]
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "Acme GmbH"
+      },
+      {
+        "@type": "JobPosting",
+        "title": "Office Manager (m/w/d)",
+        "description": "<p>Organisation des Büros und der Reisen.</p>",
+        "datePosted": "2026-11-10",
+        "employmentType": ["PART_TIME"],
+        "url": "https://acme.example/jobs/office-manager",
+        "jobLocationType": "TELECOMMUTE",
+        "applicantLocationRequirements": {
+          "@type": "Country",
+          "address": {
+            "@type": "PostalAddress",
+            "addressCountry": "DE"
+          }
+        }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    "name": "Offene Stellen",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "item": {
+          "@type": "JobPosting",
+          "title": "Werkstudent Marketing",
+          "description": "<p>Unterstützung des Marketing-Teams.</p>",
+          "datePosted": "2026-11-18",
+          "directApply": false,
+          "url": "https://acme.example/jobs/werkstudent-marketing"
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <h1>Offene Stellen bei Acme</h1>
+  <p>Alle Stellen auf einen Blick.</p>
+</body>
+</html>

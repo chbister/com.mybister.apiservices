@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mybister.com/schemas/recruiting/unified-job.v1.schema.json",
+  "title": "UnifiedJob",
+  "description": "Gemeinsames, versioniertes Datenformat aller ATS-Adapter. Strikte Herkunftstrennung: source = vom Unternehmen angegeben, observed = vom Crawler beobachtet, derived = algorithmisch abgeleitet. Fehlende Angaben bleiben null — es werden nie Werte erfunden.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "source_job_id",
+    "original_url",
+    "source",
+    "observed"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "source_job_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ID der Anzeige im Quellsystem; Adapter ohne eigene ID nutzen die Original-URL."
+    },
+    "external_reference_number": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Vom Unternehmen vergebene Referenznummer (nicht global eindeutig)."
+    },
+    "original_url": {
+      "type": "string",
+      "description": "URL der beobachteten Anzeige (observed.original_url entspricht dieser Angabe)."
+    },
+    "source": {
+      "type": "object",
+      "description": "Vom Unternehmen angegebene Daten, unveraendert aus der Quelle.",
+      "additionalProperties": false,
+      "properties": {
+        "job_title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "job_description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "responsibilities": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requirements": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "benefits": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "department": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "business_unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "employment_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seniority_level": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "country": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "remote_policy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "salary_information": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "published_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ISO-8601; nur uebernehmen, wenn die Quelle ein Datum nennt."
+        },
+        "expiration_date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "application_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "observed": {
+      "type": "object",
+      "description": "Vom Crawler beobachtete Fakten.",
+      "required": [
+        "crawled_at",
+        "original_url"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "crawled_at": {
+          "type": "string"
+        },
+        "original_url": {
+          "type": "string"
+        },
+        "http_status": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "content_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "listed_on_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "URL der Uebersichtsseite, auf der die Anzeige gefunden wurde."
+        }
+      }
+    },
+    "derived": {
+      "type": "object",
+      "description": "Algorithmisch abgeleitete Angaben (duerfen nie Quellenangaben ersetzen).",
+      "additionalProperties": false,
+      "properties": {
+        "canonical_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "normalized_language": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "adapter_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "source_metadata": {
+      "type": "object",
+      "description": "Rohdaten der Quelle (ATS-Payload, JSON-LD-Block) zur Nachvollziehbarkeit."
+    }
+  }
+}
