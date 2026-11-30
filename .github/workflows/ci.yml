@@ -7,6 +7,13 @@ on:
       - main
   workflow_dispatch:
 
+# Superseded PR runs cancel each other. Pushes get a unique group per run, so
+# a run on main is never cancelled: a cancelled CI run would leave the
+# ci-<sha> image of that commit missing for the build/deploy chain.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   plan:
     name: Plan image builds
@@ -15,6 +22,10 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       images: ${{ steps.plan.outputs.images }}
       has_builds: ${{ steps.plan.outputs.has_builds }}
+      skip_tests: ${{ steps.plan.outputs.skip_tests }}
+      full_tests: ${{ steps.plan.outputs.full_tests }}
+      e2e_services: ${{ steps.plan.outputs.e2e_services }}
+      start_services: ${{ steps.plan.outputs.start_services }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
@@ -101,6 +112,7 @@ jobs:
     needs: [plan, build]
     if: >-
       always() &&
+      needs.plan.outputs.skip_tests != 'true' &&
       needs.plan.result == 'success' &&
       (needs.build.result == 'success' || needs.build.result == 'skipped')
     runs-on: ubuntu-latest
@@ -140,6 +152,9 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Fetch images (changed from GHCR ci tag, unchanged from latest)
+        # The plan step already reduced the list to the images that provide a
+        # service we are going to start; it is empty when nothing runs.
+        if: ${{ needs.plan.outputs.start_services != '' }}
         env:
           IMAGES: ${{ needs.plan.outputs.images }}
           SHA: ${{ github.sha }}
@@ -180,16 +195,27 @@ jobs:
           exit $status
 
       - name: Start services
+        env:
+          START_SERVICES: ${{ needs.plan.outputs.start_services }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           docker network create dev-shared-network || true
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml --profile dev up -d
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          # The plan step decides which services run (all of them unless a
+          # future scope narrows it down), so start them explicitly instead
+          # of relying on the "dev" profile alone.
+          read -r -a SVC <<< "$(echo "$START_SERVICES" | tr ',' ' ')"
+          echo "Starting ${#SVC[@]} services"
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml \
+            --profile dev up -d "${SVC[@]}"
 
       - name: Run Integration Tests
         run: |
           pytest -vv -s tests/test_services.py
         env:
+          # E2E scope: '*' runs every E2E test (full suite), a comma list
+          # only the tests of the services that changed. Unset means "all"
+          # as well, so local runs are unaffected.
+          E2E_SERVICES: ${{ needs.plan.outputs.e2e_services }}
           TEST_BASE_URL: http://localhost:80
           SERVICE_STARTUP_TIMEOUT: 1200
           SERVICE_POLL_INTERVAL: 5

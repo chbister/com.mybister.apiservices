@@ -188,6 +188,40 @@ Generates iCalendar (`.ics`) files as base64 – event schedules and yearly birt
 - **Dev**: path routing `http://localhost/ics/...` (container `ics-dev`, image `ics:local`).
 - **Config**: `ICS_MAX_EVENTS`, `ICS_MAX_BIRTHDAYS` (both default 2000, payload caps).
 
+### 15. Crawler (Node.js, `crawler-service`)
+Discovers and fetches job postings from company career pages for the CareerGraph
+Recruiting Intelligence platform (stateless, no database).
+- **Crawl**: `POST https://crawler.api.mybister.com/v1/crawl` with a `CrawlTask`
+  (`{"task_id", "callback_url", "career_source": {"career_url", "adapter_type", …}}`) →
+  `202 {"task_id", "status": "accepted"}`; the run happens asynchronously and the
+  `CrawlResult` is POSTed to the signed `callback_url`. Re-submitting the same `task_id`
+  is idempotent (answer `202`, no second run).
+- **Status**: `GET https://crawler.api.mybister.com/v1/crawl/<task_id>` →
+  `processing | delivered | failed`, `404` for unknown ids (the task store is in-memory,
+  so state does not survive a restart).
+- **Detect**: `POST https://crawler.api.mybister.com/v1/detect` with `{"url"}` → detected
+  ATS adapter. Invalid/blocked URLs (non-http, private/loopback/metadata targets) return
+  `400 {"error": "invalid url", "errors": [...]}` before any request is made.
+- **Adapters**: `greenhouse`, `lever`, `personio`, `taleo`, `generic_jsonld`, `generic_html`
+  (list/detail) and `generic_playwright` (JavaScript-heavy pages, lazy). Every job is
+  validated against `crawler-service/contracts/unified-job.v1.schema.json` before delivery.
+- **Robustness**: SSRF guard (including per-redirect and DNS checks), `robots.txt` per
+  host, per-domain rate limiting, retries with backoff, response size cap, conditional
+  requests via `known_etags`, optional content-addressable artifact upload to S3.
+- **Health**: `GET https://crawler.api.mybister.com/health` (free of the API key, like every
+  service) – reports the available adapter types.
+- **Prod**: host `crawler.api.mybister.com` on **b02** (`tools/service_registry.json`),
+  Traefik ForwardAuth on all routes except `/health`.
+- **Dev**: path routing `http://localhost/crawler/...` (container `crawler-dev`,
+  image `crawler:local`).
+- **Config**: `RATE_LIMIT_PER_DOMAIN` (default 1 req/s), `USER_AGENT`,
+  `PLAYWRIGHT_ENABLED` (default `true`), `ARTIFACT_PREFIX`, `S3_ENDPOINT`/`S3_BUCKET`/
+  `S3_REGION`/`S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` (empty = no artifact upload).
+- **Scaling**: the task queue and task map live in process memory – run **exactly one**
+  replica (`crawler` has no `--scale` in the Makefile on purpose).
+- **Tests**: 149 Vitest unit tests without network dependency
+  (`cd crawler-service && npm test`); E2E health/validation tests in `tests/test_services.py`.
+
 ---
 
 ## 🔄 Correlations & Relations

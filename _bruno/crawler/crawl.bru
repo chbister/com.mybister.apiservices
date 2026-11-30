@@ -1,0 +1,57 @@
+meta {
+  name: crawl invalid task
+  type: http
+  seq: 3
+}
+
+docs {
+  Nimmt einen CrawlTask an: 202 {task_id, status:"accepted"}; die Verarbeitung
+  laeuft asynchron, das Ergebnis kommt per signiertem POST an callback_url
+  (CrawlResult-Schema crawler-service/contracts/crawl-result.v1.schema.json).
+  Status-Polling: GET {{baseUrlCrawler}}/v1/crawl/<task_id>.
+
+  Gesendet wird hier absichtlich ein UNVOLLSTAENDIGER Task (nur task_id) -
+  der Service antwortet 400 mit der Fehlerliste und startet keinen Crawl.
+  Fuer einen echten Lauf die Pflichtfelder ergaenzen:
+  {
+    "task_id": "<uuid>",
+    "callback_url": "https://<management-app>/...",
+    "career_source": {
+      "career_url": "https://<karriereportal>/jobs",
+      "adapter_type": "greenhouse"
+    }
+  }
+}
+
+post {
+  url: {{baseUrlCrawler}}/v1/crawl
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "task_id": "bruno-smoke-test"
+  }
+}
+
+tests {
+  test("HTTP 400", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+  test("Fehler ist 'invalid crawl task' mit Fehlerliste", function() {
+    const body = res.getBody();
+    expect(body.error).to.equal("invalid crawl task");
+    expect(Array.isArray(body.errors)).to.equal(true);
+    expect(body.errors.length).to.be.greaterThan(0);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

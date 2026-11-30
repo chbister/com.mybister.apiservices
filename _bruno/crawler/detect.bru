@@ -1,0 +1,51 @@
+meta {
+  name: detect
+  type: http
+  seq: 2
+}
+
+docs {
+  ATS-Erkennung fuer eine URL.
+  Default-URL ist loopback -> der SSRF-Guard antwortet 400, OHNE dass ein
+  Request abgesetzt wird (sichere Vorgabe).
+  Fuer eine echte Erkennung die Variable crawlerDetectUrl auf die Karriere-Seite
+  setzen (z. B. https://example.com/career); dann antwortet der Service 200
+  mit {ats_provider, adapter_type, confidence, evidence} und die 400-Assertions
+  unten greifen nicht mehr.
+}
+
+post {
+  url: {{baseUrlCrawler}}/v1/detect
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "url": "{{crawlerDetectUrl}}"
+  }
+}
+
+vars:pre-request {
+  crawlerDetectUrl: http://127.0.0.1/
+}
+
+tests {
+  test("HTTP 400 (SSRF-Guard blockt Loopback-URL)", function() {
+    expect(res.getStatus()).to.equal(400);
+  });
+  test("Fehler meldet den Pfad /url", function() {
+    const body = res.getBody();
+    expect(body.error).to.equal("invalid url");
+    expect(body.errors[0].path).to.equal("/url");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

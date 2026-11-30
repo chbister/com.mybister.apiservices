@@ -4,25 +4,14 @@ import base64
 import time
 import os
 
+from conftest import SERVICES  # health check list, scope via TEST_SERVICES
+
 BASE_URL = os.getenv("TEST_BASE_URL", "http://localhost")
 
-SERVICES = [
-    "tts",
-    "ocr",
-    "extraction",
-    "resume",
-    "asr-tiny",
-    "sentiment",
-    "emotion-nuance",
-    "emotion-vibe",
-    "emotion-state",
-    "debug-processor",
-    "barcode",
-    "callback-tester",
-    "ocrpdf",
-    "ics",
-    "media"
-]
+# Every E2E test carries a ``service`` marker, so tests/conftest.py can
+# deselect the tests of services that did not change in this run
+# (see E2E_SERVICES). test_service_health is unmarked on purpose: it runs
+# for every service in SERVICES.
 
 @pytest.mark.parametrize("service", SERVICES)
 def test_service_health(service):
@@ -34,6 +23,7 @@ def test_service_health(service):
     assert data["status"] == "ok"
 
 
+@pytest.mark.service("ocr")
 def test_ocr_scan():
     """E2E test for barcode service."""
     url = f"{BASE_URL}/ocr/v1/ocr"
@@ -56,6 +46,7 @@ def test_ocr_scan():
     data = response.json()
     assert "job_id" in data
 
+@pytest.mark.service("sentiment")
 def test_sentiment_analysis():
     """E2E test for sentiment service."""
     url = f"{BASE_URL}/sentiment/v1/sentiment"
@@ -66,6 +57,7 @@ def test_sentiment_analysis():
     assert "label" in data
     assert "score" in data
 
+@pytest.mark.service("barcode")
 def test_barcode_scan():
     """E2E test for barcode service."""
     url = f"{BASE_URL}/barcode/v1/barcode"
@@ -89,6 +81,7 @@ def test_barcode_scan():
     assert "results" in data
     assert data["count"] >= 0
 
+@pytest.mark.service("debug-processor")
 def test_debug_processor_e2e():
     """E2E test for debug-processor service, which aggregates other services."""
     url = f"{BASE_URL}/debug-processor/v1/process"
@@ -116,6 +109,7 @@ def test_debug_processor_e2e():
     assert "sentiment" in data["analysis"]
 
 
+@pytest.mark.service("media")
 def test_media_resolve():
     """E2E test for media resolve service (link -> hosted audio URL).
 
@@ -146,6 +140,7 @@ def test_media_resolve():
     assert len(file_response.content) > 0
 
 
+@pytest.mark.service("ics")
 def test_generate_ics():
     """E2E test for the ICS generator (event calendar)."""
     url = f"{BASE_URL}/ics/v1/generate-ics"
@@ -173,6 +168,7 @@ def test_generate_ics():
     assert "Team Meeting" in ics
 
 
+@pytest.mark.service("ics")
 def test_generate_ics_invalid_payload():
     """Validation errors from the ICS generator come back as JSON 400."""
     url = f"{BASE_URL}/ics/v1/generate-ics"
@@ -183,6 +179,7 @@ def test_generate_ics_invalid_payload():
     assert "error" in response.json()
 
 
+@pytest.mark.service("ics")
 def test_generate_birthday_cal():
     """E2E test for the birthday calendar generator."""
     url = f"{BASE_URL}/ics/v1/generate-birthday-cal"
@@ -198,6 +195,7 @@ def test_generate_birthday_cal():
     assert "Birthday: Anna" in ics
 
 
+@pytest.mark.service("ics")
 def test_generate_birthday_cal_invalid_date_reports_value():
     """A rejected date reports the value that was actually received."""
     url = f"{BASE_URL}/ics/v1/generate-birthday-cal"
@@ -214,6 +212,7 @@ def test_generate_birthday_cal_invalid_date_reports_value():
     assert "undefined (missing)" in response.json()["error"]
 
 
+@pytest.mark.service("ics")
 def test_generate_birthday_cal_lenient_date_formats():
     """DD.MM.YYYY and epoch-milliseconds are accepted alongside ISO dates."""
     url = f"{BASE_URL}/ics/v1/generate-birthday-cal"
@@ -230,6 +229,7 @@ def test_generate_birthday_cal_lenient_date_formats():
     assert ics.count("DTSTART;VALUE=DATE:19900704") == 2
 
 
+@pytest.mark.service("ics")
 def test_generate_birthday_cal_skip_invalid():
     """skip_invalid drops bad entries and reports how many were skipped."""
     url = f"{BASE_URL}/ics/v1/generate-birthday-cal"
@@ -248,3 +248,44 @@ def test_generate_birthday_cal_skip_invalid():
     ics = base64.b64decode(data["data"]).decode("utf-8")
     assert "Birthday: Ben" in ics
     assert "Birthday: Anna" not in ics
+
+
+@pytest.mark.service("crawler")
+def test_crawler_detect_rejects_non_http_url():
+    """POST /v1/detect rejects non-http(s) schemes before any request."""
+    url = f"{BASE_URL}/crawler/v1/detect"
+    response = httpx.post(url, json={"url": "ftp://example.com/jobs"}, timeout=30.0)
+    assert response.status_code == 400
+    body = response.json()
+    assert body["error"] == "invalid url"
+    assert body["errors"][0]["path"] == "/url"
+
+
+@pytest.mark.service("crawler")
+def test_crawler_detect_blocks_loopback_url():
+    """SSRF guard: loopback targets are refused without touching the network."""
+    url = f"{BASE_URL}/crawler/v1/detect"
+    response = httpx.post(url, json={"url": "http://127.0.0.1/"}, timeout=30.0)
+    assert response.status_code == 400
+    body = response.json()
+    assert body["errors"][0]["path"] == "/url"
+
+
+@pytest.mark.service("crawler")
+def test_crawler_poll_unknown_task_returns_404():
+    """Polling an unknown task_id is a 404 (the task store is in-memory)."""
+    url = f"{BASE_URL}/crawler/v1/crawl/gibts-nicht"
+    response = httpx.get(url, timeout=30.0)
+    assert response.status_code == 404
+    assert response.json()["error"] == "unknown task_id"
+
+
+@pytest.mark.service("crawler")
+def test_crawler_rejects_invalid_crawl_task():
+    """POST /v1/crawl validates the CrawlTask schema and reports the errors."""
+    url = f"{BASE_URL}/crawler/v1/crawl"
+    response = httpx.post(url, json={"task_id": "t-1"}, timeout=30.0)
+    assert response.status_code == 400
+    body = response.json()
+    assert body["error"] == "invalid crawl task"
+    assert len(body["errors"]) > 0

@@ -9,8 +9,10 @@ DEFAULT_TIMEOUT = 1200  # 20 minutes
 DEFAULT_POLL_INTERVAL = 5
 BASE_URL = os.getenv("TEST_BASE_URL", "http://localhost")
 
-# List of services to check for readiness
-SERVICES = [
+# Full list of services to health check (session fixture and the parametrized
+# health test). Overridable via TEST_SERVICES (comma separated) - CI starts
+# every service, so it leaves the variable unset and this default applies.
+ALL_SERVICES = [
     "tts",
     "ocr",
     "extraction",
@@ -24,8 +26,56 @@ SERVICES = [
     "callback-tester",
     "ocrpdf",
     "ics",
-    "media"
+    "media",
+    "resume",
+    "crawler"
 ]
+
+
+def _split(raw: str) -> list:
+    return [service.strip() for service in raw.split(",") if service.strip()]
+
+
+def e2e_scope():
+    """Services whose E2E tests may run, or None for "run all of them".
+
+    Unset (local runs) and '*' mean the full suite; a set - even an empty one -
+    restricts the run to exactly those services.
+    """
+    raw = os.getenv("E2E_SERVICES")
+    if raw is None or raw == "*":
+        return None
+    return set(_split(raw))
+
+
+_raw_test_services = os.getenv("TEST_SERVICES")
+SERVICES = (
+    list(ALL_SERVICES)
+    if _raw_test_services in (None, "", "*")
+    else _split(_raw_test_services)
+)
+
+
+def pytest_collection_modifyitems(config, items):
+    """Drop the E2E tests of services that did not change in this run.
+
+    Tests without a ``service`` marker (health checks, generic ones) always
+    run; the health list itself is controlled via TEST_SERVICES.
+    """
+    scope = e2e_scope()
+    if scope is None:
+        return
+    selected, deselected = [], []
+    for item in items:
+        marker = item.get_closest_marker("service")
+        service = marker.args[0] if marker and marker.args else None
+        if service is None or service in scope:
+            selected.append(item)
+        else:
+            deselected.append(item)
+    config.hook.pytest_deselected(items=deselected)
+    items[:] = selected
+
 
 @pytest.fixture(scope="session", autouse=True)
 def wait_for_all_services():
