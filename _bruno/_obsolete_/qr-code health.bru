@@ -1,0 +1,16 @@
+meta {
+  name: qr-code health
+  type: http
+  seq: 31
+}
+
+get {
+  url: {{baseUrl}}/qrcode/health
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

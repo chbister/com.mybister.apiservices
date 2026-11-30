@@ -1,0 +1,40 @@
+meta {
+  name: metadata sync
+  type: http
+  seq: 2
+}
+
+docs {
+  ACHTUNG: Pfad OHNE /v1 -> POST /metadata. Upload-Datei wird synchron verarbeitet ->
+  200 {file{sha256,size,mime}, normalized{...}, tools{}, warnings[]}.
+}
+
+post {
+  url: {{baseUrlMetadata}}/metadata
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/sample-speech.wav)
+  ~file_url: https://example.com/photo.jpg
+  ~callback_url: {{callbackBaseUrl}}/listen
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("file");
+    expect(body).to.have.property("normalized");
+    expect(body).to.have.property("tools");
+    expect(body).to.have.property("warnings");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

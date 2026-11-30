@@ -1,0 +1,46 @@
+meta {
+  name: transcript local
+  type: http
+  seq: 4
+}
+
+docs {
+  Nur wenn 'make local-debug-processor' laeuft (127.0.0.1:8102). Flache Variante mit
+  segments + turns - so braucht man keine vorherigen ASR-/Diarization-Antworten.
+}
+
+post {
+  url: {{baseUrlDebugProcessorLocal}}/v1/transcript
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "segments": [
+      {"start": 0.0, "end": 4.2, "text": "Guten Tag, dies ist ein Test."},
+      {"start": 4.2, "end": 9.1, "text": "Wir pruefen das Sprecherprotokoll."}
+    ],
+    "turns": [
+      {"start": 0.0, "end": 4.2, "speaker": "SPEAKER_00"},
+      {"start": 4.2, "end": 9.1, "speaker": "SPEAKER_01"}
+    ],
+    "speaker_names": {"SPEAKER_00": "Anna", "SPEAKER_01": "Bernd"},
+    "format": "text"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

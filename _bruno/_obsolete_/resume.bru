@@ -1,0 +1,37 @@
+meta {
+  name: resume
+  type: http
+  seq: 47
+}
+
+post {
+  url: {{baseUrl}}/resume/v1/resume/extract
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "text": "LEBENSLAUF\nMax Mustermann\nStuttgart | +49 170 1234567 | max@example.de\nKurzprofil\nProduct Owner mit langjähriger Erfahrung.\nBerufliche Stationen\nProduct Owner myAPP 12/2021 - 08/2026\nMUSTER AG\nProduktverantwortung: Strategie, Roadmap und Backlog.\nAusbildung & Zertifikate\nDiplom-Informatiker (FH), Hochschule Musterstadt (09/1995 - 08/2001)\nZertifikate: Example Cloud Practitioner (2024)",
+    "lines": [
+      "LEBENSLAUF",
+      "Max Mustermann",
+      "Stuttgart | +49 170 1234567 | max@example.de",
+      "Kurzprofil",
+      "Product Owner mit langjähriger Erfahrung.",
+      "Berufliche Stationen",
+      "Product Owner myAPP 12/2021 - 08/2026",
+      "MUSTER AG",
+      "Produktverantwortung: Strategie, Roadmap und Backlog.",
+      "Ausbildung & Zertifikate",
+      "Diplom-Informatiker (FH), Hochschule Musterstadt (09/1995 - 08/2001)",
+      "Zertifikate: Example Cloud Practitioner (2024)"
+    ],
+    "locale": "de"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

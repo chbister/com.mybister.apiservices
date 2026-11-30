@@ -1,0 +1,47 @@
+meta {
+  name: ocr upload
+  type: http
+  seq: 2
+}
+
+docs {
+  Antwortet IMMER mit 202 + job_id (auch fuer kleine Dateien) - job_id landet in jobIdOcr,
+  danach 'ocr status' und 'ocr download'. Deaktivierter callback_url: Ergebnis kommt per POST zurueck.
+}
+
+post {
+  url: {{baseUrlOcr}}/v1/ocr
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/ocr_test.png)
+  ~file_url: https://example.com/doc.pdf
+  ~callback_url: {{callbackBaseUrl}}/listen
+  ~max_pages: 3
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.job_id) {
+    bru.setEnvVar("jobIdOcr", body.job_id);
+  }
+}
+
+tests {
+  test("HTTP 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("job_id");
+    expect(body).to.have.property("status_url");
+    expect(body).to.have.property("download_url");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

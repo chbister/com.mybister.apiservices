@@ -1,0 +1,22 @@
+meta {
+  name: ocr vereinstalk health
+  type: http
+  seq: 46
+}
+
+get {
+  url: https://ask.vereinstalk.de/ocr/health
+  body: none
+  auth: apikey
+}
+
+auth:apikey {
+  key: x-api-key
+  value: mgzIp5Wa09Ff7vdJDeRUkNbuhYqjwxOCoTi64HK8EnGScAs3yr1PtLQM
+  placement: header
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

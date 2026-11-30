@@ -1,0 +1,45 @@
+meta {
+  name: resume extract
+  type: http
+  seq: 2
+}
+
+docs {
+  JSON {text (Pflicht), lines[], locale (de|en)} -> 200 {profile, experiences, educations,
+  certifications, projects, warnings, count, metadata{}}. Leerer text -> 400.
+}
+
+post {
+  url: {{baseUrlResume}}/v1/resume/extract
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Max Mustermann\nMusterstrasse 1, 8000 Zuerich\nmax.mustermann@example.com\n\nSoftware Engineer, Muster AG, Zaerich\n03/2020 - 12/2024\nEntwicklung von Microservices mit Python und Docker.\n\nETH Zuerich, Bachelor Informatik\n2016 - 2020",
+    "locale": "de"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("profile");
+    expect(body).to.have.property("experiences");
+    expect(body).to.have.property("count");
+    expect(body).to.have.property("metadata");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

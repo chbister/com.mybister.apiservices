@@ -1,0 +1,57 @@
+meta {
+  name: process
+  type: http
+  seq: 2
+}
+
+docs {
+  Reichert ein ASR-Ergebnis mit sentiment/emotion/ner an -> 200 mit 'analysis' pro Segment.
+  metadata-Felder sind Pflicht (model_size, compute_type, device, processing_time, hostname).
+  Der Service ruft dafuer alle Analyse-Services auf - dauert entsprechend.
+}
+
+post {
+  url: {{baseUrlDebugProcessor}}/v1/process
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Hallo Welt. Ich bin gluecklich.",
+    "language": "de",
+    "segments": [
+      {"start": 0.0, "end": 1.5, "text": "Hallo Welt."},
+      {"start": 1.5, "end": 3.0, "text": "Ich bin gluecklich."}
+    ],
+    "metadata": {
+      "model_size": "tiny",
+      "compute_type": "int8",
+      "device": "cpu",
+      "processing_time": 0.1,
+      "hostname": "bruno-test"
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("text");
+    expect(body).to.have.property("segments");
+    expect(body).to.have.property("analysis");
+    expect(body).to.have.property("asr_metadata");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

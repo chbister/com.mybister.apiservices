@@ -1,0 +1,30 @@
+meta {
+  name: health asr local
+  type: http
+  seq: 1
+}
+
+docs {
+  Nur wenn 'make local-asr' laeuft (127.0.0.1:8100, kein Docker). Braucht Umgebung 'local'.
+}
+
+get {
+  url: {{baseUrlAsrGpuLocal}}/health
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("status");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

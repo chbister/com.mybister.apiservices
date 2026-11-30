@@ -1,0 +1,44 @@
+meta {
+  name: diarize async
+  type: http
+  seq: 7
+}
+
+docs {
+  Async -> 202 + job_id (in jobIdDiar gespeichert), danach status/download.
+}
+
+post {
+  url: {{baseUrlDiarization}}/v1/diarize
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/sample-speech.wav)
+  force_async: true
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.job_id) {
+    bru.setEnvVar("jobIdDiar", body.job_id);
+  }
+}
+
+tests {
+  test("HTTP 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("job_id");
+    expect(body).to.have.property("status_url");
+    expect(body).to.have.property("download_url");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

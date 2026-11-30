@@ -1,0 +1,44 @@
+meta {
+  name: callback tester listen
+  type: http
+  seq: 2
+}
+
+docs {
+  Simuliert den Webhook-Empfaenger. Speichert Payload + Header als JSON-Datei
+  (Dateiname = Feld 'job_id' aus dem Body, sonst generiert) -> {status:'received', file}.
+}
+
+post {
+  url: {{baseUrlCallbackTester}}/listen
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "job_id": "bruno-test-0001",
+    "status": "done",
+    "result": {"text": "Hallo Welt"}
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("status");
+    expect(body).to.have.property("file");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

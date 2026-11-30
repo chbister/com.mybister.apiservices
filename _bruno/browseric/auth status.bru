@@ -1,0 +1,38 @@
+meta {
+  name: auth status
+  type: http
+  seq: 3
+}
+
+docs {
+  Status der Instagram-Session: status muss vor /comments und
+  /comments/reply "authenticated" sein (mehrere Indikatoren, requiredPositive).
+  Ohne laufenden Browser: status=not_authenticated, browserRunning=false.
+}
+
+get {
+  url: {{baseUrlBrowseric}}/auth/status
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt status und browserRunning", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("status");
+    expect(body).to.have.property("browserRunning");
+  });
+  test("Hinweis: authenticated fuer /comments erforderlich", function() {
+    // Nur ausgeben, nicht failen – der Start-Request muss vorher gelaufen sein.
+    const st = res.getBody().status;
+    expect(["not_authenticated", "awaiting_login", "authenticated", "challenge_required", "session_expired", "error"]).to.include(st);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

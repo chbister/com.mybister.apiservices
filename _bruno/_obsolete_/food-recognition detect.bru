@@ -1,0 +1,50 @@
+meta {
+  name: food-recognition detect
+  type: http
+  seq: 34
+}
+
+post {
+  url: {{baseUrl}}/food-recognition/v1/detect
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(/Users/christianbister/Downloads/fjt201505-penne-carbonara-jpg--66681-.jpg)
+  labels: ["ham", "bacon", "pork", "beef", "chicken"]
+  ~file: @file(/Users/christianbister/Downloads/spaghetti-carbonara-cid26-1042-albert-sonntag.jpg)
+  ~file: @file(/Users/christianbister/Downloads/AdobeStock_391648557.jpeg)
+  ~labels: '''
+    [
+      "pasta",
+      "penne",
+      "spaghetti",
+      "fusilli",
+      "meat",
+      "ham",
+      "bacon",
+      "chicken",
+      "peas"
+    ]
+  '''
+  ~labels: '''
+    [
+      "pasta",
+      "penne",
+      "spaghetti",
+      "meat",
+      "ham",
+      "bacon",
+      "peas",
+      "vegetables",
+      "cream sauce",
+      "tomato sauce"
+    ]
+  '''
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

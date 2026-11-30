@@ -1,0 +1,26 @@
+meta {
+  name: metadata download
+  type: http
+  seq: 5
+}
+
+docs {
+  Voraussetzung: 'metadata async' (jobIdMetadata); 400 solange der Job nicht fertig ist.
+}
+
+get {
+  url: {{baseUrlMetadata}}/metadata/download/{{jobIdMetadata}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

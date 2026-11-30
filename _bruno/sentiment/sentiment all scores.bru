@@ -1,0 +1,43 @@
+meta {
+  name: sentiment all scores
+  type: http
+  seq: 3
+}
+
+docs {
+  Mit return_all_scores=true kommt das komplette all_scores-Array zurueck.
+}
+
+post {
+  url: {{baseUrlSentiment}}/v1/sentiment
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Das ist wirklich ein grauenhafter Tag.",
+    "return_all_scores": true
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("label");
+    expect(body).to.have.property("score");
+    expect(body).to.have.property("all_scores");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

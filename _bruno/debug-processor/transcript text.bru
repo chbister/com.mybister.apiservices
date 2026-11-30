@@ -1,0 +1,47 @@
+meta {
+  name: transcript text
+  type: http
+  seq: 3
+}
+
+docs {
+  ASR-Segmente + Diarization-Turns -> Sprecherprotokoll. Hier als FLACHE Variante
+  (segments + turns) ohne Umweg ueber die Original-Antworten; format=text liefert Klartext.
+  Vollstaendig: asr_result (Antwort /v1/asr) + diarization (Antwort /v1/diarize) uebergeben.
+}
+
+post {
+  url: {{baseUrlDebugProcessor}}/v1/transcript
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "segments": [
+      {"start": 0.0, "end": 4.2, "text": "Guten Tag, dies ist ein Test."},
+      {"start": 4.2, "end": 9.1, "text": "Wir pruefen das Sprecherprotokoll."}
+    ],
+    "turns": [
+      {"start": 0.0, "end": 4.2, "speaker": "SPEAKER_00"},
+      {"start": 4.2, "end": 9.1, "speaker": "SPEAKER_01"}
+    ],
+    "speaker_names": {"SPEAKER_00": "Anna", "SPEAKER_01": "Bernd"},
+    "format": "text"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

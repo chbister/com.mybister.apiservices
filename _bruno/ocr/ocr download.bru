@@ -1,0 +1,27 @@
+meta {
+  name: ocr download
+  type: http
+  seq: 4
+}
+
+docs {
+  200 {text, lines[], count, metadata{}} wenn fertig; 200 mit 'detail' solange der Job laeuft,
+  500 mit 'detail' bei fehlgeschlagenem Job, 404 bei unbekannter job_id.
+}
+
+get {
+  url: {{baseUrlOcr}}/v1/ocr/download/{{jobIdOcr}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1,0 +1,146 @@
+
+<speak>
+  <prosody rate="95%">
+
+    <p>
+      <s>
+        <emphasis level="moderate">
+          Außer der Reihe: Sicherheitsupdates für fast alle Apple-Geräte.
+        </emphasis>
+      </s>
+      <break time="800ms"/>
+    </p>
+
+    <p>
+      <s>
+        Apple hat überraschend eine umfangreiche Reihe
+        von Sicherheitsupdates veröffentlicht.
+      </s>
+      <s>
+        Betroffen sind unter anderem iPhones, iPads,
+        Macs, Apple Watches und die Vision Pro.
+      </s>
+      <break time="450ms"/>
+      <s>
+        Die Aktualisierungen schließen mehrere
+        Sicherheitslücken, die Angriffe über Bluetooth,
+        AirPlay und iMessage ermöglichen konnten.
+      </s>
+      <break time="650ms"/>
+    </p>
+
+    <p>
+      <s>
+        Besonders kritisch sind Schwachstellen
+        bei drahtlosen Verbindungen.
+      </s>
+      <s>
+        Über AirPlay konnten Angreifer in der Nähe
+        Schutzmechanismen gegen wiederholte
+        Anmeldeversuche umgehen.
+      </s>
+      <s>
+        Dadurch bestand die Gefahr, dass
+        Verbindungscodes erraten und unberechtigte
+        Zugriffe ermöglicht werden konnten.
+      </s>
+      <break time="400ms"/>
+      <s>
+        Auch Bluetooth war betroffen.
+        Unter bestimmten Umständen konnten Geräte
+        ohne ausdrückliche Zustimmung des Nutzers
+        gekoppelt werden.
+      </s>
+      <break time="650ms"/>
+    </p>
+
+    <p>
+      <s>
+        Weitere Sicherheitsprobleme betrafen
+        den Nachrichtendienst iMessage.
+      </s>
+      <s>
+        Angreifer konnten unter bestimmten Bedingungen
+        aus der Ferne Gruppenchats beitreten
+        und Nachrichten empfangen.
+      </s>
+      <s>
+        Zusätzlich gab es Schwachstellen bei
+        der Verarbeitung von Daten und beim
+        Zugriff auf sensible Informationen.
+      </s>
+      <break time="650ms"/>
+    </p>
+
+    <p>
+      <s>
+        Für aktuelle iPhones und iPads stehen
+        die Versionen
+        <say-as interpret-as="characters">iOS</say-as>
+        27 Punkt 2 Punkt 1
+        und
+        <say-as interpret-as="characters">iPadOS</say-as>
+        27 Punkt 2 Punkt 1
+        bereit.
+      </s>
+      <s>
+        Auch für ältere Betriebssystemversionen
+        hat Apple Sicherheitskorrekturen veröffentlicht.
+      </s>
+      <s>
+        Entsprechende Updates gibt es außerdem
+        für macOS, watchOS und visionOS.
+      </s>
+      <break time="650ms"/>
+    </p>
+
+    <p>
+      <s>
+        Für die meisten der geschlossenen
+        Sicherheitslücken sind bislang keine
+        aktiven Angriffe auf Apple-Geräte bekannt.
+      </s>
+      <s>
+        Allerdings sind die Schwachstellen
+        inzwischen öffentlich dokumentiert.
+      </s>
+      <break time="350ms"/>
+      <s>
+        Deshalb empfiehlt es sich,
+        die verfügbaren Updates
+        <emphasis level="moderate">
+          möglichst zeitnah zu installieren.
+        </emphasis>
+      </s>
+      <break time="650ms"/>
+    </p>
+
+    <p>
+      <s>
+        Auf dem iPhone und iPad finden Nutzer
+        die Aktualisierungen in den Einstellungen,
+        unter Allgemein und Softwareupdate.
+      </s>
+      <s>
+        Auf dem Mac erfolgt die Aktualisierung
+        über die Systemeinstellungen.
+      </s>
+      <break time="500ms"/>
+    </p>
+
+    <p>
+      <s>
+        Fazit:
+        Die neuen Updates bringen keine
+        zusätzlichen Funktionen,
+        schließen aber wichtige Sicherheitslücken.
+      </s>
+      <s>
+        Wer ein betroffenes Apple-Gerät verwendet,
+        sollte die Aktualisierung daher
+        nicht unnötig aufschieben.
+      </s>
+    </p>
+
+  </prosody>
+</speak>

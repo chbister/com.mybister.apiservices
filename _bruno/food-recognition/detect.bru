@@ -1,0 +1,37 @@
+meta {
+  name: detect
+  type: http
+  seq: 2
+}
+
+docs {
+  Zero-Shot-Detection, file ist Pflicht (image/*). labels ist ein JSON-String-Array.
+  503, wenn das Modell nicht geladen ist.
+}
+
+post {
+  url: {{baseUrlFoodRecognition}}/v1/detect
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/ocr_test.png)
+  ~labels: ["pizza","salat","brot"]
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("detected_items");
+    expect(body).to.have.property("metadata");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1,0 +1,48 @@
+meta {
+  name: extract
+  type: http
+  seq: 2
+}
+
+docs {
+  JSON {text, lines[], mode[]} - mode ist ein Array, erlaubt: name, phonenumber
+  (unbekannte Mode -> 400). Antwort: {results[{data,type,confidence}], count, metadata{}}.
+}
+
+post {
+  url: {{baseUrlExtraction}}/v1/extract
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Kontakt: Max Mustermann, Musterstrasse 1, 8000 Zuerich.\nTel: +41 79 123 45 67",
+    "lines": [
+      "Kontakt: Max Mustermann, Musterstrasse 1, 8000 Zuerich.",
+      "Tel: +41 79 123 45 67"
+    ],
+    "mode": ["name", "phonenumber"]
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("results");
+    expect(body).to.have.property("count");
+    expect(body).to.have.property("metadata");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

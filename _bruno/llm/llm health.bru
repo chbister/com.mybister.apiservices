@@ -1,0 +1,31 @@
+meta {
+  name: llm health
+  type: http
+  seq: 2
+}
+
+docs {
+  200 {status, service, model, hostname, datetime}. Modell muss geladen sein
+  (erster Start laedt ~3 GB, danach antwortet /health sofort).
+}
+
+get {
+  url: {{baseUrlLlm}}/health
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Service ist llm", function() {
+    const body = res.getBody();
+    expect(body.service).to.equal("llm");
+    expect(body.status).to.equal("ok");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1,0 +1,16 @@
+meta {
+  name: statusbar health
+  type: http
+  seq: 35
+}
+
+get {
+  url: {{baseUrl}}/statusbar/health
+  body: none
+  auth: inherit
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

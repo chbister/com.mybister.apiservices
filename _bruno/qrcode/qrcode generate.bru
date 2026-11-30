@@ -1,0 +1,34 @@
+meta {
+  name: qrcode generate
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrlQrcode}}/v1/qrcode?data=https://apps.mybister.com&box_size=15&border=4&error_correction=L
+  body: none
+  auth: inherit
+}
+
+params:query {
+  data: https://apps.mybister.com
+  box_size: 15
+  border: 4
+  error_correction: L
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  GENERIERUNG (kein Detection): data ist Pflicht, box_size/border/error_correction (L|M|Q|H)
+  optional. Antwort ist ein PNG-Stream.
+}

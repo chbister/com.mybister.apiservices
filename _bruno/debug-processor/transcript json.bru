@@ -1,0 +1,53 @@
+meta {
+  name: transcript json
+  type: http
+  seq: 4
+}
+
+docs {
+  Gleicher Aufruf, aber format=json -> {segments, utterances, speakers, transcript, metadata}.
+}
+
+post {
+  url: {{baseUrlDebugProcessor}}/v1/transcript
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "segments": [
+      {"start": 0.0, "end": 4.2, "text": "Guten Tag, dies ist ein Test."},
+      {"start": 4.2, "end": 9.1, "text": "Wir pruefen das Sprecherprotokoll."}
+    ],
+    "turns": [
+      {"start": 0.0, "end": 4.2, "speaker": "SPEAKER_00"},
+      {"start": 4.2, "end": 9.1, "speaker": "SPEAKER_01"}
+    ],
+    "speaker_names": {"SPEAKER_00": "Anna", "SPEAKER_01": "Bernd"},
+    "format": "json"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("segments");
+    expect(body).to.have.property("utterances");
+    expect(body).to.have.property("speakers");
+    expect(body).to.have.property("transcript");
+    expect(body).to.have.property("metadata");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

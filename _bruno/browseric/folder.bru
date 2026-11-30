@@ -1,0 +1,16 @@
+meta {
+  name: browseric
+  type: folder
+  seq: 21
+}
+
+docs {
+  Interaktive Browser-Authentifizierung (Playwright + CDP-Stream) mit
+  Kommentar-Endpunkten. Voraussetzung für /comments und /comments/reply:
+  Browser laeuft (auth start) und ist bei Instagram eingeloggt (auth status
+  = authenticated). Prod: nur /comments und /comments/reply brauchen den
+  X-API-Key (Traefik-ForwardAuth), /health und die UI sind frei.
+  Local-Env zeigt auf den browseric-dev-Container:
+  http://browseric-dev.commybisterapiservices.orb.local
+  (Traefik, path-basiert; Alternative: http://localhost/browseric).
+}
