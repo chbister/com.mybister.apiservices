@@ -1,0 +1,36 @@
+meta {
+  name: convert to webp (legacy field image)
+  type: http
+  seq: 3
+}
+
+docs {
+  PNG -> WebP ueber das historische Dateifeld "image" (akzeptiert wie "file").
+  Antwort BINAER (image/webp).
+}
+
+post {
+  url: {{baseUrlImageconvert}}/v1/convert
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  image: @file(assets/qr_test.png)
+  format: webp
+  quality: 60
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort ist ein WebP", function() {
+    expect(res.getResponseData().headers["content-type"]).to.include("image/webp");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

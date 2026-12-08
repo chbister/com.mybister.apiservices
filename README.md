@@ -1,6 +1,6 @@
 # API Services Project
 
-This project provides a robust, containerized suite of AI microservices covering **Speech-to-Text (ASR), Speaker Diarization, Text-to-Speech, Sentiment & Emotion Analysis, OCR, Document Extraction, NER, Resume Parsing, QR/Barcode Recognition, Audio Conversion, and Result Aggregation** – all routed via Traefik and orchestrated with Docker Compose.
+This project provides a robust, containerized suite of AI microservices covering **Speech-to-Text (ASR), Speaker Diarization, Text-to-Speech, Sentiment & Emotion Analysis, OCR, Document Extraction, NER, Resume Parsing, QR/Barcode Recognition, Audio Conversion, Image Conversion, and Result Aggregation** – all routed via Traefik and orchestrated with Docker Compose.
 
 ## 🚀 Architecture Overview
 
@@ -15,6 +15,7 @@ The system is designed with a **Traefik-based routing** pattern. All external tr
 6.  **Speech Services**: Text-to-Speech (XTTS v2 with voice cloning) and audio conversion (`convert`, ffmpeg in-container).
 7.  **Document Services** (CareerGraph profile): OCR (async, with dedicated worker), Resume parsing, Text/URL extraction, NER.
 8.  **Recognition Services**: Barcode/QR detection from images, QR code generation, food recognition (zero-shot).
+9.  **Image Conversion Service**: server-side image conversion with sharp (`imageconvert`, JPEG/PNG/WebP output).
 
 ---
 
@@ -221,6 +222,37 @@ Recruiting Intelligence platform (stateless, no database).
   replica (`crawler` has no `--scale` in the Makefile on purpose).
 - **Tests**: 149 Vitest unit tests without network dependency
   (`cd crawler-service && npm test`); E2E health/validation tests in `tests/test_services.py`.
+
+
+### 16. Image Convert (Node.js, `imageconvert-service`)
+Server-side image conversion with [sharp](https://sharp.pixelplumbing.com/) – clients never need
+ImageMagick or a local toolchain. Migrated from the standalone repo `chbister/image-convert`
+(2026-12-08; the old instance ran as a separate container on b02).
+- **Convert**: `POST https://imageconvert.api.mybister.com/v1/convert` – multipart upload, the
+  file field may be `file` **or** `image` (legacy name from the old instance). The converted
+  image comes back as a binary stream, not as JSON.
+- **Params** (multipart field *or* query string): `format` (`jpeg` default | `png` | `webp`),
+  `quality` (integer 1–100, default 80; ignored for the lossless `png`).
+- **Response headers**: `Content-Disposition` (download name), `X-Original-Name`,
+  `X-Output-Format`, `X-Output-Width`, `X-Output-Height`, `X-Output-Bytes`.
+- **Errors**: `400` (no file / unknown `format` / invalid `quality` / unreadable image /
+  HEIC input), `413` (upload above `IMAGECONVERT_MAX_UPLOAD_BYTES`), `500`.
+- **Health**: `GET https://imageconvert.api.mybister.com/health` (free of the API key, like
+  every service).
+- **Prod**: host `imageconvert.api.mybister.com` on **b02** (`tools/service_registry.json`),
+  Traefik ForwardAuth on all routes except `/health`.
+- **Dev**: path routing `http://localhost/imageconvert/...` (container `imageconvert-dev`,
+  image `imageconvert:local`).
+- **Config**: `IMAGECONVERT_MAX_UPLOAD_BYTES` (default 26214400 = 25 MB),
+  `IMAGECONVERT_MAX_PIXELS` (default 50000000, Decompression-Bomb guard),
+  `IMAGECONVERT_QUALITY_DEFAULT` (default 80).
+- **Input formats**: everything the prebuilt sharp binary reads – PNG, JPEG, WebP, GIF, AVIF,
+  TIFF, SVG. **HEIC/HEVC is *not* supported** (the prebuilt binary ships no HEVC decoder) and
+  is rejected with a `400` plus a hint to convert first.
+- **Stateless**: uploads live only in memory – no volume, no temp-file cleanup, safe to scale.
+- **Tests**: E2E health/conversion/validation tests in `tests/test_services.py`
+  (marker `service("imageconvert")`); Bruno collection `_bruno/imageconvert/`.
+
 
 ---
 

@@ -28,7 +28,8 @@ ALL_SERVICES = [
     "ics",
     "media",
     "resume",
-    "crawler"
+    "crawler",
+    "imageconvert"
 ]
 
 

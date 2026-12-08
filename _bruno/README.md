@@ -65,7 +65,7 @@ Ohne diesen Auflauf antworten `status`/`download` mit `404`.
 | `assets/sample-ref-voice.wav` | TTS-Voice-Cloning (`referenceAudio`) |
 | `assets/sample.ssml` | TTS-Dokument (muss auf `.ssml` oder `.pdf` enden) |
 | `assets/sample.pdf` | OCR-PDF, OCR-PDF-Service, TTS |
-| `assets/ocr_test.png` | OCR, Food-Detection, Statusbar (Kopie aus `tests/data/`) |
+| `assets/ocr_test.png` | OCR, Food-Detection, Statusbar, Image-Convert (Kopie aus `tests/data/`) |
 | `assets/qr_test.png` | Barcode-Detection (Kopie aus `tests/data/`) |
 
 Pfade werden relativ zum Collection-Root aufgeloest (`@file(assets/...)`).

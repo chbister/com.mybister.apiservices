@@ -1,0 +1,19 @@
+{
+  "name": "imageconvert-service",
+  "version": "1.0.0",
+  "description": "Microservice for image conversion (sharp) - JPEG/PNG/WebP output",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@sentry/node": "^11.11.0",
+    "express": "^4.21.2",
+    "multer": "^2.0.2",
+    "sharp": "^0.34.5"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

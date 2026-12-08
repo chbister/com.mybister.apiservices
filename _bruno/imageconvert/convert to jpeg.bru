@@ -1,0 +1,38 @@
+meta {
+  name: convert to jpeg
+  type: http
+  seq: 2
+}
+
+docs {
+  PNG -> JPEG. Antwort ist BINAER (image/jpeg) mit den Headern X-Original-Name,
+  X-Output-Format, X-Output-Width/Height/Bytes - daher nur der Statuscode getestet.
+  Erlaubte formate: jpeg|png|webp (Default jpeg), quality 1-100 (Default 80).
+  Dateifeld: "file" (oder "image").
+}
+
+post {
+  url: {{baseUrlImageconvert}}/v1/convert
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/ocr_test.png)
+  format: jpeg
+  quality: 80
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort ist ein JPEG", function() {
+    expect(res.getResponseData().headers["content-type"]).to.include("image/jpeg");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
