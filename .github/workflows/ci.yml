@@ -38,17 +38,26 @@ jobs:
         with:
           json: true
           escape_json: false
+          # safe_output would backslash-escape shell-unsafe characters like
+          # ( ) : & AFTER the JSON encoding and turn it into invalid JSON
+          # (e.g. "file \(name\).bru") -> json.loads in ci_plan.py fails.
+          safe_output: false
 
       - name: Plan builds (changed images vs. GHCR pulls)
         id: plan
         shell: bash
+        # Pass the file list via env instead of an inline expression so that
+        # filenames containing quotes or $ cannot alter the script.
+        env:
+          ALL_CHANGED_FILES: ${{ steps.changed-files.outputs.all_changed_files }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           docker compose --profile dev --profile build --profile builder \
             config --format json > compose.json
           python3 tools/ci_plan.py \
             --compose-json compose.json \
-            --changed-files-json '${{ steps.changed-files.outputs.all_changed_files }}' \
-            --event '${{ github.event_name }}' \
+            --changed-files-json "$ALL_CHANGED_FILES" \
+            --event "$EVENT_NAME" \
             --root "$PWD"
 
   build:
