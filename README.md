@@ -285,6 +285,17 @@ ImageMagick or a local toolchain. Migrated from the standalone repo `chbister/im
 make up-dev
 ```
 
+To build and run a **single service** instead of the whole suite (Traefik-Dev
+plus one container – handy for `make test-service`):
+
+```bash
+make dev-service SERVICE=imageconvert      # → http://localhost/imageconvert/health
+make dev-service-stop SERVICE=imageconvert
+```
+
+See `make help` for the full list of shortcuts (tests, service registry,
+Hetzner DNS).
+
 ### Production Mode
 ```bash
 make up-prod
@@ -327,6 +338,22 @@ python -m tools.hetzner_dns bulk --host b03         # dry-run: plan all services
 python -m tools.hetzner_dns bulk --host b03 --apply # create missing CNAMEs
 python -m tools.hetzner_dns set asr-small b02 --apply
 python -m tools.hetzner_dns get asr-small
+```
+
+The same operations are available as Makefile shortcuts – they pick the
+project venv, load `.env` automatically (an exported `HETZNER_API_TOKEN`
+wins) and fail with a clear hint when the token is missing. Everything
+without `-apply` is a dry-run:
+
+```bash
+make registry                                     # service registry (no API/token)
+make dns DNS_ARGS="--sort host"                   # show all CNAMEs
+make dns-set SERVICE=asr-small HOST=b02           # dry-run
+make dns-apply SERVICE=asr-small HOST=b02         # write
+make dns-bulk HOST=b03                            # dry-run, all services of a host
+make dns-bulk-apply HOST=b03                      # write
+make dns-sync-apply                              # reconcile zone with the registry
+make deploy-targets HOST=b02                      # compose services of a host
 ```
 
 `set` and `bulk` are dry-runs by default; diverging CNAMEs are only
