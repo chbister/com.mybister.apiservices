@@ -1,0 +1,50 @@
+meta {
+  name: ner async
+  type: http
+  seq: 3
+}
+
+docs {
+  force_async=true (oder callback_url) -> 202 + job_id, in jobIdNer gespeichert.
+}
+
+post {
+  url: {{baseUrlNer}}/v1/ner
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Angela Merkel besuchte am 3. Mai 2021 die Stadt Berlin.",
+    "force_async": true
+  }
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.job_id) {
+    bru.setEnvVar("jobIdNer", body.job_id);
+  }
+}
+
+tests {
+  test("HTTP 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("job_id");
+    expect(body).to.have.property("status_url");
+    expect(body).to.have.property("download_url");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

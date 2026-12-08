@@ -1,0 +1,44 @@
+meta {
+  name: speaker-check async
+  type: http
+  seq: 3
+}
+
+docs {
+  Async-Variante -> 202 + job_id (in jobIdSpeaker gespeichert).
+  Hinweis: Bei file_url liefert der Service ein status_url mit nicht existierendem Pfad
+  (/v1/diarization/status/...) - hier den korrekten /v1/speaker-check/status/{id} verwenden.
+}
+
+post {
+  url: {{baseUrlDiarization}}/v1/speaker-check
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/sample-speech.wav)
+  force_async: true
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.job_id) {
+    bru.setEnvVar("jobIdSpeaker", body.job_id);
+  }
+}
+
+tests {
+  test("HTTP 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("job_id");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

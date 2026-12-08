@@ -1,0 +1,31 @@
+meta {
+  name: diarize download
+  type: http
+  seq: 9
+}
+
+docs {
+  Voraussetzung: 'diarize async' (jobIdDiar).
+}
+
+get {
+  url: {{baseUrlDiarization}}/v1/diarize/download/{{jobIdDiar}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("speakers");
+    expect(body).to.have.property("number_speakers");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

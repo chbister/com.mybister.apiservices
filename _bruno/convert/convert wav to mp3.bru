@@ -1,0 +1,36 @@
+meta {
+  name: convert wav to mp3
+  type: http
+  seq: 2
+}
+
+docs {
+  WAV -> MP3. Antwort ist BINAER (audio/mpeg) mit den Headern X-Original-Name,
+  X-Duration-Seconds, X-Sample-Rate, X-Channels - daher nur der Statuscode getestet.
+  Erlaubte formate: wav|mp3|flac|ogg|m4a, sample_rate 4000-192000.
+}
+
+post {
+  url: {{baseUrlConvert}}/v1/convert
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/sample-speech.wav)
+  format: mp3
+  sample_rate: 16000
+  mono: true
+  ~file_url: https://example.com/audio.m4a
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

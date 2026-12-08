@@ -1,0 +1,10 @@
+meta {
+  name: ocr
+  type: folder
+  seq: 9
+}
+
+docs {
+  Async Dokument-OCR: POST /v1/ocr antwortet IMMER mit 202 + job_id (worker queue),
+  Ergebnis via /v1/ocr/download/{job_id}. job_id landet in jobIdOcr.
+}

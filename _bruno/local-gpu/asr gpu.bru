@@ -1,0 +1,40 @@
+meta {
+  name: asr gpu
+  type: http
+  seq: 2
+}
+
+docs {
+  mlx-whisper auf der Apple-GPU. model_size: tiny|small|medium|large-v3 oder ein voller HF-Repo-Pfad,
+  word_timestamps fuer Wort-Timestamps. In Docker antwortet der Endpoint mit einem klaren Fehler
+  (mlx-whisper ist absichtlich nicht im Image) - daher nur lokal ausfuehren.
+}
+
+post {
+  url: {{baseUrlAsrGpuLocal}}/v1/asr/gpu
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/sample-speech.wav)
+  language: de
+  model_size: tiny
+  word_timestamps: false
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("text");
+    expect(body).to.have.property("segments");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

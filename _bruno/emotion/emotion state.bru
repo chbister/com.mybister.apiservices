@@ -1,0 +1,41 @@
+meta {
+  name: emotion state
+  type: http
+  seq: 5
+}
+
+docs {
+  7 psychologische Kern-States.
+}
+
+post {
+  url: {{baseUrlEmotionState}}/v1/emotion
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Ich bin gerade ziemlich angespannt und nervoes."
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("emotions");
+    expect(body).to.have.property("top_emotion");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

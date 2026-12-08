@@ -1,0 +1,10 @@
+meta {
+  name: diarization
+  type: folder
+  seq: 3
+}
+
+docs {
+  Sprechererkennung (pyannote): /v1/speaker-check (nur multi_speaker + Anzahl) und /v1/diarize (komplette Zeitlinie).
+  Async-Fluss wie bei asr: force_async=true -> 202 + job_id -> status -> download (getrennte job_ids: jobIdSpeaker / jobIdDiar).
+}

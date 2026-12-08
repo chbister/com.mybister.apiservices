@@ -1,0 +1,33 @@
+meta {
+  name: tts pdf reference
+  type: http
+  seq: 3
+}
+
+docs {
+  Variante mit PDF-Eingabe und Voice-Cloning ueber referenceAudio, Ausgabe als MP3.
+}
+
+post {
+  url: {{baseUrlTts}}/v1/tts
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  document: @file(assets/sample.pdf)
+  referenceAudio: @file(assets/sample-ref-voice.wav)
+  language: de-DE
+  outputFormat: mp3
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mybister.com/schemas/recruiting/crawl-task.v1.schema.json",
+  "title": "CrawlTask",
+  "description": "Auftrag der Management-App an den crawler-service: eine Career Source vollstaendig abarbeiten und das Ergebnis per signiertem Callback liefern.",
+  "type": "object",
+  "required": ["task_id", "callback_url", "career_source"],
+  "additionalProperties": false,
+  "properties": {
+    "task_id": { "type": "string", "description": "Correlation-ID des Crawl-Runs (UUID)." },
+    "callback_url": {
+      "type": "string",
+      "description": "Signierte URL der Management-App; der Crawler POSTed das CrawlResult dorthin."
+    },
+    "context": {
+      "type": "object",
+      "properties": {
+        "company_id": { "type": "string" },
+        "career_source_id": { "type": "string" }
+      }
+    },
+    "career_source": {
+      "type": "object",
+      "required": ["career_url", "adapter_type"],
+      "properties": {
+        "career_url": { "type": "string" },
+        "base_url": { "type": ["string", "null"] },
+        "adapter_type": {
+          "type": "string",
+          "description": "personio|greenhouse|lever|custom_html|generic_jsonld|generic_sitemap|generic_playwright"
+        },
+        "adapter_config": { "type": "object" },
+        "country_filter": { "type": "array", "items": { "type": "string" } },
+        "language_filter": { "type": "array", "items": { "type": "string" } },
+        "max_pages": { "type": "integer", "minimum": 1, "default": 10 },
+        "capture_screenshots": { "type": "boolean", "default": false },
+        "user_agent": { "type": ["string", "null"] }
+      }
+    },
+    "known_etags": {
+      "type": "object",
+      "description": "Optionale bedingte Abrufe: URL -> { etag, last_modified } aus frueheren Laeufen."
+    }
+  }
+}

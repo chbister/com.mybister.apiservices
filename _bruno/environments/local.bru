@@ -1,31 +1,43 @@
 vars {
-  baseUrlAsrTiny: https://traefik-dev.commybisterapiservices.orb.local/asr-tiny
-  baseUrlAsrSmall: https://traefik-dev.commybisterapiservices.orb.local/asr-small
-  baseUrlAsrMedium: https://traefik-dev.commybisterapiservices.orb.local/asr-medium
-  baseUrlAsrLarge: https://traefik-dev.commybisterapiservices.orb.local/asr-large
-  baseUrlDiarization: https://traefik-dev.commybisterapiservices.orb.local/diarization
-  baseUrlSentiment: https://traefik-dev.commybisterapiservices.orb.local/sentiment
-  baseUrlEmotion: https://traefik-dev.commybisterapiservices.orb.local/emotion
-  baseUrlEmotionNuance: https://traefik-dev.commybisterapiservices.orb.local/emotion-nuance
-  baseUrlEmotionVibe: https://traefik-dev.commybisterapiservices.orb.local/emotion-vibe
-  baseUrlEmotionState: https://traefik-dev.commybisterapiservices.orb.local/emotion-state
-  baseUrlEmotionHate: https://traefik-dev.commybisterapiservices.orb.local/emotion-hate
-  baseUrlDebugProcessor: https://traefik-dev.commybisterapiservices.orb.local/debug-processor
-  baseUrlTts: https://traefik-dev.commybisterapiservices.orb.local/tts
-  baseUrlConvert: https://traefik-dev.commybisterapiservices.orb.local/convert
+  baseUrlAsrTiny: http://localhost/asr-tiny
+  baseUrlAsrSmall: http://localhost/asr-small
+  baseUrlAsrMedium: http://localhost/asr-medium
+  baseUrlAsrLarge: http://localhost/asr-large
+  baseUrlAsrVv: http://localhost/asr-vibevoice
+  baseUrlDiarization: http://localhost/diarization
+  baseUrlConvert: http://localhost/convert
   baseUrlMedia: http://localhost/media
-  baseUrlOcr: https://traefik-dev.commybisterapiservices.orb.local/ocr
-  baseUrlExtraction: https://traefik-dev.commybisterapiservices.orb.local/extraction
-  baseUrlNer: https://traefik-dev.commybisterapiservices.orb.local/ner
-  baseUrlResume: https://traefik-dev.commybisterapiservices.orb.local/resume
-  baseUrlMetadata: https://traefik-dev.commybisterapiservices.orb.local/metadata
-  baseUrlBarcode: https://traefik-dev.commybisterapiservices.orb.local/barcode
-  baseUrlQrcode: https://traefik-dev.commybisterapiservices.orb.local/qrcode
-  baseUrlCallbackTester: https://traefik-dev.commybisterapiservices.orb.local/callback-tester
+  baseUrlLlm: http://localhost/llm
+  baseUrlSentiment: http://localhost/sentiment
+  baseUrlEmotion: http://localhost/emotion
+  baseUrlEmotionNuance: http://localhost/emotion-nuance
+  baseUrlEmotionVibe: http://localhost/emotion-vibe
+  baseUrlEmotionState: http://localhost/emotion-state
+  baseUrlEmotionHate: http://localhost/emotion-hate
+  baseUrlDebugProcessor: http://localhost/debug-processor
+  baseUrlTts: http://localhost/tts
+  baseUrlOcr: http://localhost/ocr
+  baseUrlOcrpdf: http://localhost/ocrpdf
+  baseUrlExtraction: http://localhost/extraction
+  baseUrlNer: http://localhost/ner
+  baseUrlResume: http://localhost/resume
+  baseUrlMetadata: http://localhost/metadata
+  baseUrlBarcode: http://localhost/barcode
+  baseUrlQrcode: http://localhost/qrcode
+  baseUrlCallbackTester: http://localhost/callback-tester
   baseUrlIcs: http://localhost/ics
-  baseUrlAsrVv: https://asr-vibevoice.commybisterapiservices.orb.local
-  baseUrlAsr: https://asr-dev.commybisterapiservices.orb.local
-  baseUrl: https://traefik-dev.commybisterapiservices.orb.local
+  baseUrlCrawler: http://localhost/crawler
+  baseUrlImageconvert: http://localhost/imageconvert
+  baseUrlFoodRecognition: http://localhost/food-recognition
+  baseUrlStatusbar: http://localhost/statusbar
+  baseUrlBrowseric: http://browseric-dev.commybisterapiservices.orb.local
+  baseUrlAsrGpuLocal: http://127.0.0.1:8100
+  baseUrlDiarizationLocal: http://127.0.0.1:8101
+  baseUrlDebugProcessorLocal: http://127.0.0.1:8102
+  callbackBaseUrl: http://host.docker.internal/callback-tester
+  jobIdOcrPdf: 059f6935-3f78-4567-a1e5-d93571dd3bec
+  jobIdAsr: 01M8CTG2Y040EEJQ0BTD5YCR14-a35ca0a46179
+  jobIdMedia: 01M8EDTJJQGQY2FBXHTJ4Y40FA-1541da453b81
 }
 vars:secret [
   API_KEY

@@ -1,6 +1,6 @@
 # API Services Project
 
-This project provides a robust, containerized suite of AI microservices covering **Speech-to-Text (ASR), Speaker Diarization, Text-to-Speech, Sentiment & Emotion Analysis, OCR, Document Extraction, NER, Resume Parsing, QR/Barcode Recognition, Audio Conversion, and Result Aggregation** – all routed via Traefik and orchestrated with Docker Compose.
+This project provides a robust, containerized suite of AI microservices covering **Speech-to-Text (ASR), Speaker Diarization, Text-to-Speech, Sentiment & Emotion Analysis, OCR, Document Extraction, NER, Resume Parsing, QR/Barcode Recognition, Audio Conversion, Image Conversion, and Result Aggregation** – all routed via Traefik and orchestrated with Docker Compose.
 
 ## 🚀 Architecture Overview
 
@@ -15,6 +15,7 @@ The system is designed with a **Traefik-based routing** pattern. All external tr
 6.  **Speech Services**: Text-to-Speech (XTTS v2 with voice cloning) and audio conversion (`convert`, ffmpeg in-container).
 7.  **Document Services** (CareerGraph profile): OCR (async, with dedicated worker), Resume parsing, Text/URL extraction, NER.
 8.  **Recognition Services**: Barcode/QR detection from images, QR code generation, food recognition (zero-shot).
+9.  **Image Conversion Service**: server-side image conversion with sharp (`imageconvert`, JPEG/PNG/WebP output).
 
 ---
 
@@ -188,6 +189,71 @@ Generates iCalendar (`.ics`) files as base64 – event schedules and yearly birt
 - **Dev**: path routing `http://localhost/ics/...` (container `ics-dev`, image `ics:local`).
 - **Config**: `ICS_MAX_EVENTS`, `ICS_MAX_BIRTHDAYS` (both default 2000, payload caps).
 
+### 15. Crawler (Node.js, `crawler-service`)
+Discovers and fetches job postings from company career pages for the CareerGraph
+Recruiting Intelligence platform (stateless, no database).
+- **Crawl**: `POST https://crawler.api.mybister.com/v1/crawl` with a `CrawlTask`
+  (`{"task_id", "callback_url", "career_source": {"career_url", "adapter_type", …}}`) →
+  `202 {"task_id", "status": "accepted"}`; the run happens asynchronously and the
+  `CrawlResult` is POSTed to the signed `callback_url`. Re-submitting the same `task_id`
+  is idempotent (answer `202`, no second run).
+- **Status**: `GET https://crawler.api.mybister.com/v1/crawl/<task_id>` →
+  `processing | delivered | failed`, `404` for unknown ids (the task store is in-memory,
+  so state does not survive a restart).
+- **Detect**: `POST https://crawler.api.mybister.com/v1/detect` with `{"url"}` → detected
+  ATS adapter. Invalid/blocked URLs (non-http, private/loopback/metadata targets) return
+  `400 {"error": "invalid url", "errors": [...]}` before any request is made.
+- **Adapters**: `greenhouse`, `lever`, `personio`, `taleo`, `generic_jsonld`, `generic_html`
+  (list/detail) and `generic_playwright` (JavaScript-heavy pages, lazy). Every job is
+  validated against `crawler-service/contracts/unified-job.v1.schema.json` before delivery.
+- **Robustness**: SSRF guard (including per-redirect and DNS checks), `robots.txt` per
+  host, per-domain rate limiting, retries with backoff, response size cap, conditional
+  requests via `known_etags`, optional content-addressable artifact upload to S3.
+- **Health**: `GET https://crawler.api.mybister.com/health` (free of the API key, like every
+  service) – reports the available adapter types.
+- **Prod**: host `crawler.api.mybister.com` on **b02** (`tools/service_registry.json`),
+  Traefik ForwardAuth on all routes except `/health`.
+- **Dev**: path routing `http://localhost/crawler/...` (container `crawler-dev`,
+  image `crawler:local`).
+- **Config**: `RATE_LIMIT_PER_DOMAIN` (default 1 req/s), `USER_AGENT`,
+  `PLAYWRIGHT_ENABLED` (default `true`), `ARTIFACT_PREFIX`, `S3_ENDPOINT`/`S3_BUCKET`/
+  `S3_REGION`/`S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` (empty = no artifact upload).
+- **Scaling**: the task queue and task map live in process memory – run **exactly one**
+  replica (`crawler` has no `--scale` in the Makefile on purpose).
+- **Tests**: 149 Vitest unit tests without network dependency
+  (`cd crawler-service && npm test`); E2E health/validation tests in `tests/test_services.py`.
+
+
+### 16. Image Convert (Node.js, `imageconvert-service`)
+Server-side image conversion with [sharp](https://sharp.pixelplumbing.com/) – clients never need
+ImageMagick or a local toolchain. Migrated from the standalone repo `chbister/image-convert`
+(2026-12-08; the old instance ran as a separate container on b02).
+- **Convert**: `POST https://imageconvert.api.mybister.com/v1/convert` – multipart upload, the
+  file field may be `file` **or** `image` (legacy name from the old instance). The converted
+  image comes back as a binary stream, not as JSON.
+- **Params** (multipart field *or* query string): `format` (`jpeg` default | `png` | `webp`),
+  `quality` (integer 1–100, default 80; ignored for the lossless `png`).
+- **Response headers**: `Content-Disposition` (download name), `X-Original-Name`,
+  `X-Output-Format`, `X-Output-Width`, `X-Output-Height`, `X-Output-Bytes`.
+- **Errors**: `400` (no file / unknown `format` / invalid `quality` / unreadable image /
+  HEIC input), `413` (upload above `IMAGECONVERT_MAX_UPLOAD_BYTES`), `500`.
+- **Health**: `GET https://imageconvert.api.mybister.com/health` (free of the API key, like
+  every service).
+- **Prod**: host `imageconvert.api.mybister.com` on **b02** (`tools/service_registry.json`),
+  Traefik ForwardAuth on all routes except `/health`.
+- **Dev**: path routing `http://localhost/imageconvert/...` (container `imageconvert-dev`,
+  image `imageconvert:local`).
+- **Config**: `IMAGECONVERT_MAX_UPLOAD_BYTES` (default 26214400 = 25 MB),
+  `IMAGECONVERT_MAX_PIXELS` (default 50000000, Decompression-Bomb guard),
+  `IMAGECONVERT_QUALITY_DEFAULT` (default 80).
+- **Input formats**: everything the prebuilt sharp binary reads – PNG, JPEG, WebP, GIF, AVIF,
+  TIFF, SVG. **HEIC/HEVC is *not* supported** (the prebuilt binary ships no HEVC decoder) and
+  is rejected with a `400` plus a hint to convert first.
+- **Stateless**: uploads live only in memory – no volume, no temp-file cleanup, safe to scale.
+- **Tests**: E2E health/conversion/validation tests in `tests/test_services.py`
+  (marker `service("imageconvert")`); Bruno collection `_bruno/imageconvert/`.
+
+
 ---
 
 ## 🔄 Correlations & Relations
@@ -218,6 +284,17 @@ Generates iCalendar (`.ics`) files as base64 – event schedules and yearly birt
 ```bash
 make up-dev
 ```
+
+To build and run a **single service** instead of the whole suite (Traefik-Dev
+plus one container – handy for `make test-service`):
+
+```bash
+make dev-service SERVICE=imageconvert      # → http://localhost/imageconvert/health
+make dev-service-stop SERVICE=imageconvert
+```
+
+See `make help` for the full list of shortcuts (tests, service registry,
+Hetzner DNS).
 
 ### Production Mode
 ```bash
@@ -261,6 +338,22 @@ python -m tools.hetzner_dns bulk --host b03         # dry-run: plan all services
 python -m tools.hetzner_dns bulk --host b03 --apply # create missing CNAMEs
 python -m tools.hetzner_dns set asr-small b02 --apply
 python -m tools.hetzner_dns get asr-small
+```
+
+The same operations are available as Makefile shortcuts – they pick the
+project venv, load `.env` automatically (an exported `HETZNER_API_TOKEN`
+wins) and fail with a clear hint when the token is missing. Everything
+without `-apply` is a dry-run:
+
+```bash
+make registry                                     # service registry (no API/token)
+make dns DNS_ARGS="--sort host"                   # show all CNAMEs
+make dns-set SERVICE=asr-small HOST=b02           # dry-run
+make dns-apply SERVICE=asr-small HOST=b02         # write
+make dns-bulk HOST=b03                            # dry-run, all services of a host
+make dns-bulk-apply HOST=b03                      # write
+make dns-sync-apply                              # reconcile zone with the registry
+make deploy-targets HOST=b02                      # compose services of a host
 ```
 
 `set` and `bulk` are dry-runs by default; diverging CNAMEs are only

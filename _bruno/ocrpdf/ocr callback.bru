@@ -1,0 +1,45 @@
+meta {
+  name: ocr callback
+  type: http
+  seq: 2
+}
+
+docs {
+  202 {message, id}. Das Ergebnis kommt AUSSCHLIESSLICH als multipart-POST auf callbackUrl
+  (hier der callback-tester - danach 'callback tester list' ausfuehren).
+  Es gibt keinen Status-/Download-Endpunkt. id wird in jobIdOcrPdf gespeichert.
+}
+
+post {
+  url: {{baseUrlOcrpdf}}/ocr
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/sample.pdf)
+  callbackUrl: {{callbackBaseUrl}}/listen
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.id) {
+    bru.setEnvVar("jobIdOcrPdf", body.id);
+  }
+}
+
+tests {
+  test("HTTP 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("message");
+    expect(body).to.have.property("id");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

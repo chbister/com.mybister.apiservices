@@ -1,0 +1,11 @@
+meta {
+  name: asr
+  type: folder
+  seq: 1
+}
+
+docs {
+  Speech-to-Text (Faster-Whisper) - eine Instanz pro Modell: asr-tiny, asr-small, asr-medium, asr-large.
+  Dev: http://localhost/<service-id>/...   Prod: https://<service-id>.api.mybister.com/... (Header X-API-Key)
+  Async-Fluss: POST /v1/asr mit force_async=true -> 202 + job_id (wird in jobIdAsr gespeichert) -> status -> download.
+}

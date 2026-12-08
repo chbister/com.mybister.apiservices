@@ -1,0 +1,41 @@
+meta {
+  name: emotion base
+  type: http
+  seq: 2
+}
+
+docs {
+  6 Basis-Emotionen -> {emotions[{label,score}], top_emotion}.
+}
+
+post {
+  url: {{baseUrlEmotion}}/v1/emotion
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "text": "Ich bin so gluecklich, das Projekt laeuft super!"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("emotions");
+    expect(body).to.have.property("top_emotion");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

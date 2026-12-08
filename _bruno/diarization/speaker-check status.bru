@@ -1,0 +1,31 @@
+meta {
+  name: speaker-check status
+  type: http
+  seq: 4
+}
+
+docs {
+  Voraussetzung: 'speaker-check async' (jobIdSpeaker).
+}
+
+get {
+  url: {{baseUrlDiarization}}/v1/speaker-check/status/{{jobIdSpeaker}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("job_id");
+    expect(body).to.have.property("status");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

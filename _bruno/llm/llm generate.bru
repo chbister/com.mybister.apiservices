@@ -1,0 +1,47 @@
+meta {
+  name: llm generate
+  type: http
+  seq: 1
+}
+
+docs {
+  JSON-Body {prompt (1-8000, required), system?, max_tokens? (1-2048, default 200),
+  temperature? (0-2, default 0.7; 0 = greedy)} -> 200 {text, model}.
+  Lokaler CPU-Service: 5-20 s pro Antwort sind normal.
+}
+
+post {
+  url: {{baseUrlLlm}}/v1/generate
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "system": "Du antwortest auf Deutsch, freundlich und kurz (max. 2 Saetze, unter 200 Zeichen). Erfinde keine Fakten.",
+    "prompt": "Kommentar: \"Was? Freiburg ohne hallo? Ja hallo!\"\nSentiment: negative\nSchreibe eine passende Antwort.",
+    "max_tokens": 150,
+    "temperature": 0.7
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt text und model", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("text");
+    expect(body).to.have.property("model");
+    expect(body.text.length).to.be.greaterThan(0);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

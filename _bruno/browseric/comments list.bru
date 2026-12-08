@@ -1,0 +1,59 @@
+meta {
+  name: comments list
+  type: http
+  seq: 4
+}
+
+docs {
+  Liest Kommentar-Benachrichtigungen read-only aus der Instagram-Inbox
+  (kein Side-Effekt, inbox_seen wird NIE aufgerufen). Antwort: metadata
+  (requestedAt/params/source/counts) + comments[] mit target (Beitrags-Verweis),
+  commentator, commentedAt, commentText, read, kind.
+  Query: from/to = YYYY-MM-DD (lokal, ganztägig, inklusiv), filter = all|read|unread.
+  Die Parameter unten sind leer (= alles); Werte eintragen und den Request
+  ausfuehren, um zu filtern.
+  Fehler: 400 invalid_* | 409 browser_not_running/session_not_authenticated |
+  502 instagram_*.
+}
+
+get {
+  url: {{baseUrlBrowseric}}/comments
+  body: none
+  auth: inherit
+}
+
+params:query {
+  from:
+  to:
+  filter:
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Metadaten vorhanden", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("requestedAt");
+    expect(body).to.have.property("params");
+    expect(body).to.have.property("source");
+    expect(body).to.have.property("counts");
+  });
+  test("comments ist ein Array mit den erwarteten Feldern", function() {
+    const comments = res.getBody().comments;
+    expect(Array.isArray(comments)).to.equal(true);
+    if (comments.length > 0) {
+      const c = comments[0];
+      expect(c).to.have.property("kind");
+      expect(c).to.have.property("commentator");
+      expect(c).to.have.property("commentId");
+      expect(c).to.have.property("read");
+      expect(c).to.have.property("target");
+    }
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

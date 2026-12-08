@@ -1,0 +1,63 @@
+[
+  {
+    "id": "ad208490-4052-4f91-a57e-433f2d1e484b",
+    "text": "Customer Success Manager (m/w/d)",
+    "hostedUrl": "https://jobs.lever.co/acme/ad208490-4052-4f91-a57e-433f2d1e484b",
+    "applyUrl": "https://jobs.lever.co/acme/ad208490-4052-4f91-a57e-433f2d1e484b/apply",
+    "categories": {
+      "commitment": "Regular Full Time (Salary)",
+      "department": "Customer Success",
+      "location": "Atlanta, Georgia",
+      "team": "Customer Success Team",
+      "allLocations": ["Atlanta, Georgia", "Remote"]
+    },
+    "country": "US",
+    "createdAt": 1788199939703,
+    "workplaceType": "hybrid",
+    "description": "<div>Join a scaling, tight-knit team that works directly with innovative talent acquisition teams.</div>",
+    "descriptionPlain": "Join a scaling, tight-knit team that works directly with innovative talent acquisition teams.\n",
+    "lists": [
+      {
+        "text": "Skill Set:",
+        "content": "\n<li>3+ years of customer relationship experience in SaaS</li>\n<li>Solutions and results-oriented mindset</li>\n"
+      },
+      {
+        "text": "Benefits:",
+        "content": "\n<li>Flexible working hours</li>\n<li>Learning budget</li>\n"
+      }
+    ],
+    "additional": "",
+    "additionalPlain": "",
+    "opening": "Opening on the Customer Advocacy team",
+    "openingPlain": "Opening on the Customer Advocacy team",
+    "salaryRange": {
+      "min": 70000,
+      "max": 95000,
+      "currency": "USD"
+    }
+  },
+  {
+    "id": "5f0c1c77-1111-4c2b-9a41-0b6f1a2b3c4d",
+    "text": "Backend Engineer",
+    "hostedUrl": "https://jobs.lever.co/acme/5f0c1c77-1111-4c2b-9a41-0b6f1a2b3c4d",
+    "applyUrl": "https://jobs.lever.co/acme/5f0c1c77-1111-4c2b-9a41-0b6f1a2b3c4d/apply",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Engineering",
+      "location": "Remote",
+      "team": "Platform",
+      "allLocations": ["Remote"]
+    },
+    "country": "DE",
+    "createdAt": 1782000000000,
+    "updatedAt": 1788000000000,
+    "workplaceType": "remote",
+    "description": "<div>Build and operate our core services.</div>",
+    "descriptionPlain": "Build and operate our core services.\n",
+    "lists": [],
+    "additional": "",
+    "additionalPlain": "",
+    "opening": "Backend Engineer",
+    "openingPlain": "Backend Engineer"
+  }
+]

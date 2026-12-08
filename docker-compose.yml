@@ -538,6 +538,74 @@ services:
     networks:
       - edge
 
+  # imageconvert – Bildkonvertierung mit sharp (Node.js, imageconvert-service):
+  #   POST /v1/convert   multipart (Feld "file" oder "image") -> JPEG/PNG/WebP
+  #   GET  /health       ohne API-Key (eigener Traefik-Router)
+  # Prod: Host-Router mit TLS + ForwardAuth; Dev: Pfad-Routing unter /imageconvert.
+  # Vollstaendig stateless – Uploads landen nur im Arbeitsspeicher (kein Volume).
+  imageconvert:
+    image: ghcr.io/chbister/imageconvert:latest
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.imageconvert.rule=Host(`imageconvert.api.mybister.com`)"
+      - "traefik.http.routers.imageconvert.entrypoints=websecure"
+      - "traefik.http.routers.imageconvert.tls=true"
+      - "traefik.http.routers.imageconvert.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.imageconvert.middlewares=apikey-auth"
+      - "traefik.http.routers.imageconvert-health.rule=Host(`imageconvert.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.imageconvert-health.entrypoints=websecure"
+      - "traefik.http.routers.imageconvert-health.tls=true"
+      - "traefik.http.routers.imageconvert-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.imageconvert-health.priority=100"
+      - "traefik.http.routers.imageconvert-health.service=imageconvert"
+      - "traefik.http.services.imageconvert.loadbalancer.server.port=3000"
+    expose:
+      - "3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: "production"
+      IMAGECONVERT_MAX_UPLOAD_BYTES: "${IMAGECONVERT_MAX_UPLOAD_BYTES:-26214400}"
+      IMAGECONVERT_MAX_PIXELS: "${IMAGECONVERT_MAX_PIXELS:-50000000}"
+      IMAGECONVERT_QUALITY_DEFAULT: "${IMAGECONVERT_QUALITY_DEFAULT:-80}"
+    restart: unless-stopped
+    profiles: [ "prod" ]
+    networks:
+      - edge
+
+  imageconvert-image-builder:
+    build:
+      context: ./imageconvert-service
+    image: ghcr.io/chbister/imageconvert:latest
+    profiles: [ "build" ]
+    entrypoint: ["echo", "Service imageconvert-image-builder is only for building the image"]
+    restart: "no"
+
+  imageconvert-dev:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.imageconvert-dev.rule=PathPrefix(`/imageconvert`)"
+      - "traefik.http.routers.imageconvert-dev.entrypoints=web"
+      - "traefik.http.routers.imageconvert-dev.middlewares=imageconvert-strip"
+      - "traefik.http.middlewares.imageconvert-strip.stripprefix.prefixes=/imageconvert"
+      - "traefik.http.services.imageconvert-dev.loadbalancer.server.port=3000"
+    build:
+      context: ./imageconvert-service
+    image: imageconvert:local
+    expose:
+      - "3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: "production"
+      IMAGECONVERT_MAX_UPLOAD_BYTES: "${IMAGECONVERT_MAX_UPLOAD_BYTES:-26214400}"
+      IMAGECONVERT_MAX_PIXELS: "${IMAGECONVERT_MAX_PIXELS:-50000000}"
+      IMAGECONVERT_QUALITY_DEFAULT: "${IMAGECONVERT_QUALITY_DEFAULT:-80}"
+    restart: unless-stopped
+    profiles: [ "dev" ]
+    networks:
+      - edge
+
   media:
     image: ghcr.io/chbister/media:latest
     labels:
@@ -1925,6 +1993,96 @@ services:
       app:
         aliases:
           - ics-link
+
+  # crawler – Stellenanzeigen-Crawler (Node.js, crawler-service):
+  #   POST /v1/crawl        CrawlTask annehmen (async, Callback an Management-App)
+  #   GET  /v1/crawl/:id    Status-Polling (processing|delivered|failed)
+  #   POST /v1/detect       ATS-Erkennung fuer eine URL
+  #   GET  /health          ohne API-Key (eigener Traefik-Router)
+  # Prod: Host-Router mit TLS + ForwardAuth; Dev: Pfad-Routing unter /crawler.
+  # Hinweis: Task-Map/Queue sind in-memory -> nur EINE Replica (kein Scaling).
+  crawler:
+    image: ghcr.io/chbister/crawler:latest
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.crawler.rule=Host(`crawler.api.mybister.com`)"
+      - "traefik.http.routers.crawler.entrypoints=websecure"
+      - "traefik.http.routers.crawler.tls=true"
+      - "traefik.http.routers.crawler.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.crawler.middlewares=apikey-auth"
+      - "traefik.http.routers.crawler-health.rule=Host(`crawler.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.crawler-health.entrypoints=websecure"
+      - "traefik.http.routers.crawler-health.tls=true"
+      - "traefik.http.routers.crawler-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.crawler-health.priority=100"
+      - "traefik.http.routers.crawler-health.service=crawler"
+      - "traefik.http.services.crawler.loadbalancer.server.port=3000"
+    expose:
+      - "3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: "production"
+      PORT: "3000"
+      RATE_LIMIT_PER_DOMAIN: "${RATE_LIMIT_PER_DOMAIN:-1}"
+      USER_AGENT: "${USER_AGENT:-}"
+      PLAYWRIGHT_ENABLED: "${PLAYWRIGHT_ENABLED:-true}"
+      ARTIFACT_PREFIX: "${ARTIFACT_PREFIX:-ri-artifacts/}"
+      S3_ENDPOINT: "${S3_ENDPOINT:-}"
+      S3_BUCKET: "${S3_BUCKET:-}"
+      S3_REGION: "${S3_REGION:-}"
+      S3_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-}"
+      S3_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-}"
+    restart: unless-stopped
+    profiles: [ "prod" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - crawler-link
+
+  crawler-image-builder:
+    build:
+      context: ./crawler-service
+    image: ghcr.io/chbister/crawler:latest
+    profiles: [ "build" ]
+    entrypoint: ["echo", "Service crawler-image-builder is only for building the image"]
+    restart: "no"
+
+  crawler-dev:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.crawler-dev.rule=PathPrefix(`/crawler`)"
+      - "traefik.http.routers.crawler-dev.entrypoints=web"
+      - "traefik.http.routers.crawler-dev.middlewares=crawler-strip"
+      - "traefik.http.middlewares.crawler-strip.stripprefix.prefixes=/crawler"
+      - "traefik.http.services.crawler-dev.loadbalancer.server.port=3000"
+    build:
+      context: ./crawler-service
+    image: crawler:local
+    expose:
+      - "3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: "production"
+      PORT: "3000"
+      RATE_LIMIT_PER_DOMAIN: "${RATE_LIMIT_PER_DOMAIN:-1}"
+      USER_AGENT: "${USER_AGENT:-}"
+      PLAYWRIGHT_ENABLED: "${PLAYWRIGHT_ENABLED:-true}"
+      ARTIFACT_PREFIX: "${ARTIFACT_PREFIX:-ri-artifacts/}"
+      S3_ENDPOINT: "${S3_ENDPOINT:-}"
+      S3_BUCKET: "${S3_BUCKET:-}"
+      S3_REGION: "${S3_REGION:-}"
+      S3_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-}"
+      S3_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-}"
+    restart: unless-stopped
+    profiles: [ "dev" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - crawler-link
 
 
 volumes:

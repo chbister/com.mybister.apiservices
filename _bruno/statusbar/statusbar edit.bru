@@ -1,0 +1,32 @@
+meta {
+  name: statusbar edit
+  type: http
+  seq: 2
+}
+
+docs {
+  image ist Pflicht (image/*), time frei waehlbar, platform: ios|android. Antwort ist ein Bild-Stream.
+}
+
+post {
+  url: {{baseUrlStatusbar}}/v1/statusbar/edit
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  image: @file(assets/ocr_test.png)
+  time: 09:41
+  platform: ios
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

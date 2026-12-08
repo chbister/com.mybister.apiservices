@@ -1,0 +1,36 @@
+meta {
+  name: asr status
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrlAsrLarge}}/v1/asr/status/{{jobIdAsr}}
+  body: none
+  auth: inherit
+}
+
+vars:pre-request {
+  jobIdAsr: 01M8CVS3PDBRP51ENDPACS32KV-b87b4f8ba5ee
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("job_id");
+    expect(body).to.have.property("status");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Job-Status. Voraussetzung: zuvor 'asr async' ausgefuehrt (fuellt jobIdAsr).
+  Ohne jobIdAsr kommt ein 404.
+}

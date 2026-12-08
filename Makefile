@@ -1,7 +1,16 @@
-.PHONY: help up-prod up-dev down-prod down-dev up-careergraph-prod up-careergraph-dev down-careergraph-prod down-careergraph-dev local-asr local-diarization local-debug-processor prefetch-tts
+.PHONY: help up-prod up-dev down-prod down-dev up-careergraph-prod up-careergraph-dev down-careergraph-prod down-careergraph-dev local-asr local-diarization local-debug-processor prefetch-tts dev-service dev-service-stop test-e2e test-service registry dns dns-get dns-set dns-apply dns-sync dns-sync-apply dns-bulk dns-bulk-apply deploy-targets
 
 PROFILE ?= dev
 ACTION ?= up
+
+# Variablen der Einzel-Service-, Test- und DNS-Ziele (siehe `make help`).
+#   SERVICE   Service-ID ohne Suffix, z. B. imageconvert, crawler, ocr
+#   HOST      Ziel-Host der DNS-/Deploy-Ziele (Registry-Felder b01|b02|b03)
+SERVICE ?=
+HOST ?= b02
+TEST_BASE_URL ?= http://localhost
+# Bevorzugt die Projekt-venv (haelt httpx fuer die Hetzner-API), sonst python3.
+PYTHON := $(shell test -x .venv/bin/python && echo .venv/bin/python || echo python3)
 
 # Help target
 help:
@@ -24,6 +33,24 @@ help:
 	@echo "  down-careergraph-prod - Stop CareerGraph production services"
 	@echo "  down-careergraph-dev  - Stop CareerGraph development services"
 	@echo "  prefetch-tts      - Download XTTS v2 into the hf_cache volume (TTS_MODEL_ROOT), PROFILE=prod|dev"
+	@echo ""
+	@echo "Einzelner Dev-Service (Traefik-Dev + ein Dienst, ohne den ganzen Stack):"
+	@echo "  make dev-service SERVICE=imageconvert   - bauen und unter /<SERVICE> starten"
+	@echo "  make dev-service-stop SERVICE=imageconvert - nur diesen Dienst wieder entfernen"
+	@echo ""
+	@echo "Tests (dev-Stack muss laufen, siehe make up-dev):"
+	@echo "  make test-e2e                          - komplette E2E-Suite gegen TEST_BASE_URL"
+	@echo "  make test-service SERVICE=imageconvert - Health + E2E-Tests nur eines Services"
+	@echo ""
+	@echo "Service-Registry & Hetzner-DNS (siehe docs/hetzner-dns.md):"
+	@echo "  make registry                          - Registry-Ansicht (ohne API/Token)"
+	@echo "  make deploy-targets HOST=b02           - Compose-Services eines Hosts"
+	@echo "  make dns                               - alle Service-CNAMEs anzeigen"
+	@echo "  make dns-get SERVICE=imageconvert      - einen CNAME abfragen"
+	@echo "  make dns-set SERVICE=imageconvert HOST=b02   - CNAME planen (Dry-Run)"
+	@echo "  make dns-apply SERVICE=imageconvert HOST=b02 - CNAME schreiben"
+	@echo "  make dns-sync / dns-sync-apply         - Zone an Registry-Verteilung angleichen"
+	@echo "  make dns-bulk HOST=b02 / dns-bulk-apply HOST=b02 - alle CNAMEs eines Hosts"
 	@echo ""
 	@echo "Or use: make compose PROFILE=<prod|dev|kickfriends-prod|kickfriends-dev|careergraph-prod|careergraph-dev> ACTION=<up|down>"
 
@@ -118,3 +145,87 @@ prefetch-tts:
 	@SERVICE="tts"; if [ "$(PROFILE)" = "dev" ]; then SERVICE="tts-dev"; fi; \
 	docker compose --profile $(PROFILE) run --rm -T --no-deps $$SERVICE \
 		python -c "from huggingface_hub import snapshot_download; print(snapshot_download('coqui/XTTS-v2'))"
+
+# ---------------------------------------------------------------------------
+# Einzelnen Dev-Service hochfahren
+# Traefik-Dev + ein Dienst statt des kompletten Stacks – schnell zum Pruefen
+# eines einzelnen Services (Pfad-Routing http://localhost/<SERVICE>/...).
+#   make dev-service SERVICE=imageconvert
+#   make dev-service-stop SERVICE=imageconvert
+# ---------------------------------------------------------------------------
+dev-service:
+	@test -n "$(SERVICE)" || { echo "SERVICE fehlt - Aufruf: make dev-service SERVICE=imageconvert"; exit 1; }
+	@docker network inspect dev-shared-network >/dev/null 2>&1 || docker network create dev-shared-network
+	docker compose --profile dev build $(SERVICE)-dev
+	docker compose --profile dev up -d traefik-dev $(SERVICE)-dev
+	@echo "Bereit: http://localhost/$(SERVICE)/health"
+
+dev-service-stop:
+	@test -n "$(SERVICE)" || { echo "SERVICE fehlt - Aufruf: make dev-service-stop SERVICE=imageconvert"; exit 1; }
+	docker compose --profile dev rm -sf $(SERVICE)-dev
+
+# ---------------------------------------------------------------------------
+# Tests (siehe docs/testing.md)
+#   make test-e2e                       komplette Suite
+#   make test-service SERVICE=imageconvert   nur ein Service
+# Der dev-Stack muss laufen (make up-dev bzw. make dev-service).
+# ---------------------------------------------------------------------------
+test-e2e:
+	TEST_BASE_URL=$(TEST_BASE_URL) $(PYTHON) -m pytest tests/ -q
+
+test-service:
+	@test -n "$(SERVICE)" || { echo "SERVICE fehlt - Aufruf: make test-service SERVICE=imageconvert"; exit 1; }
+	TEST_SERVICES=$(SERVICE) TEST_BASE_URL=$(TEST_BASE_URL) $(PYTHON) -m pytest tests/ \
+		-k "$(SERVICE) or $(subst -,_,$(SERVICE))" -q
+
+# ---------------------------------------------------------------------------
+# Service-Registry & Hetzner-DNS (siehe docs/hetzner-dns.md)
+# Die Ziele laden die .env (HETZNER_API_TOKEN & Co.) automatisch in die
+# Prozess-Umgebung und melden einen fehlenden Token mit Hinweis statt mit
+# einem Traceback. Schreib-Ziele heissen *-apply; alles andere ist Dry-Run.
+#   make dns-bulk-apply HOST=b02
+#   make dns-apply SERVICE=imageconvert HOST=b02
+# ---------------------------------------------------------------------------
+# Die .env wird nur geladen, solange der Token nicht schon in der Shell
+# steht – ein exportierter HETZNER_API_TOKEN hat also Vorrang vor .env.
+LOAD_ENV := if [ -z "$$HETZNER_API_TOKEN" ] && [ -f .env ]; then set -a; . ./.env; set +a; fi;
+REQUIRE_TOKEN := if [ -z "$$HETZNER_API_TOKEN" ]; then \
+	echo "HETZNER_API_TOKEN fehlt - bitte in .env eintragen (docs/hetzner-dns.md, Abschnitt 2)."; \
+	exit 1; fi;
+
+registry:
+	@$(PYTHON) -m tools.hetzner_dns services
+
+deploy-targets:
+	@$(PYTHON) tools/deploy_targets.py $(HOST)
+
+dns:
+	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns list $(DNS_ARGS)
+
+dns-get:
+	@test -n "$(SERVICE)" || { echo "SERVICE fehlt - Aufruf: make dns-get SERVICE=imageconvert"; exit 1; }
+	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns get $(SERVICE)
+
+dns-set:
+	@test -n "$(SERVICE)" || { echo "SERVICE fehlt - Aufruf: make dns-set SERVICE=imageconvert HOST=b02"; exit 1; }
+	@test -n "$(HOST)" || { echo "HOST fehlt - Aufruf: make dns-set SERVICE=imageconvert HOST=b02"; exit 1; }
+	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns set $(SERVICE) $(HOST)
+
+dns-apply:
+	@test -n "$(SERVICE)" || { echo "SERVICE fehlt - Aufruf: make dns-apply SERVICE=imageconvert HOST=b02"; exit 1; }
+	@test -n "$(HOST)" || { echo "HOST fehlt - Aufruf: make dns-apply SERVICE=imageconvert HOST=b02"; exit 1; }
+	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns set $(SERVICE) $(HOST) --apply
+
+dns-sync:
+	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns sync
+
+dns-sync-apply:
+	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns sync --apply
+
+dns-bulk:
+	@test -n "$(HOST)" || { echo "HOST fehlt - Aufruf: make dns-bulk HOST=b02"; exit 1; }
+	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns bulk --host $(HOST)
+
+dns-bulk-apply:
+	@test -n "$(HOST)" || { echo "HOST fehlt - Aufruf: make dns-bulk-apply HOST=b02"; exit 1; }
+	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns bulk --host $(HOST) --apply

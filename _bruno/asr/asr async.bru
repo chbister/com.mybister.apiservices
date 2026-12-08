@@ -1,0 +1,47 @@
+meta {
+  name: asr async
+  type: http
+  seq: 3
+}
+
+docs {
+  Erzwingt den Async-Modus -> 202 {job_id, status_url, download_url}.
+  job_id wird in jobIdAsr gespeichert - danach 'asr status' und 'asr download' ausfuehren.
+  (Ohne force_async wechselt der Service ab 5 Minuten Audiodauer automatisch in den Async-Modus.)
+}
+
+post {
+  url: {{baseUrlAsrTiny}}/v1/asr
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/sample-speech.wav)
+  language: de
+  force_async: true
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.job_id) {
+    bru.setEnvVar("jobIdAsr", body.job_id);
+  }
+}
+
+tests {
+  test("HTTP 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("job_id");
+    expect(body).to.have.property("status_url");
+    expect(body).to.have.property("download_url");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

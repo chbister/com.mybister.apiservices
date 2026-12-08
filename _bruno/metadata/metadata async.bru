@@ -1,0 +1,44 @@
+meta {
+  name: metadata async
+  type: http
+  seq: 3
+}
+
+docs {
+  force_async=true (oder file_url, das IMMER async laeuft) -> 202 + job_id -> jobIdMetadata.
+}
+
+post {
+  url: {{baseUrlMetadata}}/metadata
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/ocr_test.png)
+  force_async: true
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.job_id) {
+    bru.setEnvVar("jobIdMetadata", body.job_id);
+  }
+}
+
+tests {
+  test("HTTP 202", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("job_id");
+    expect(body).to.have.property("status_url");
+    expect(body).to.have.property("download_url");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

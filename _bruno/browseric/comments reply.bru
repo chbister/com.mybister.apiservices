@@ -1,0 +1,61 @@
+meta {
+  name: comments reply
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrlBrowseric}}/comments/reply
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "commentId": "18171293899470436",
+    "text": "Danke!!! :)"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("repliedToCommentId");
+    expect(body).to.have.property("mediaId");
+    expect(body).to.have.property("text");
+    expect(body).to.have.property("replyCommentId");
+    expect(body).to.have.property("repliedAt");
+    expect(body.repliedToCommentId).to.equal("18101961395662499");
+    expect(body.text).to.equal("Danke fuer dein Feedback! :)");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  antwortet auf einen Kommentar (WRITE – erzeugt einen ECHTEN Instagram-
+  Kommentar unter dem Beitrag). VORHER commentId aus "comments list" uebernehmen
+  (der Wert unten ist ein Beispiel und wird mit der Zeit stale -> 404).
+  Body: {commentId: string, text: string (getrimmt, max. 2200 Zeichen)}.
+  Das Ziel wird ueber die Inbox aufgelost (comment_id -> media_id); der
+  Endpunkt steuert NICHT den Browser-Lebenszyklus und markiert nichts als
+  gelesen.
+  Fehler:
+    400 invalid_comment_id | invalid_text | text_too_long
+    404 comment_not_found            (nicht mehr in der Inbox, erste 50 Eintraege)
+    409 browser_not_running | browser_not_on_instagram | session_not_authenticated
+    422 unsupported_reply_target     (keine media_id ableitbar, z. B. Story)
+    429 instagram_rate_limited
+    502 instagram_http_* | instagram_rejected | reply_post_failed
+  Antwort (200): {repliedToCommentId, mediaId, text, replyCommentId, repliedAt}
+}

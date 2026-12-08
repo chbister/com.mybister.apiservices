@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<workzag-jobs>
+
+<position>
+    <id>2908898</id>
+    <subcompany>Acme SE &amp; Co. KG</subcompany>
+    <office>Munich</office>
+    <additionalOffices>
+        <office>Berlin</office>
+    </additionalOffices>
+    <department>Product and Tech</department>
+    <name>Software Engineer Frontend (m/w/d)</name>
+    <jobDescriptions>
+        <jobDescription>
+            <name>Deine Aufgaben</name>
+            <section>
+                <paragraph>Du entwickelst unsere Design-System-Komponenten.</paragraph>
+                <ul>
+                    <li>Entwicklung mit Vue und TypeScript</li>
+                    <li>Code Reviews und Mentoring</li>
+                </ul>
+            </section>
+        </jobDescription>
+        <jobDescription>
+            <name>Dein Profil</name>
+            <section>
+                <paragraph>Mehrere Jahre Erfahrung mit modernen Web-Technologien.</paragraph>
+            </section>
+        </jobDescription>
+    </jobDescriptions>
+    <employmentType>permanent</employmentType>
+    <seniority>experienced</seniority>
+    <schedule>full-time</schedule>
+    <yearsOfExperience>2-5</yearsOfExperience>
+    <keywords>Frontend,Vue,TypeScript</keywords>
+    <occupation>general_and_other_engineering</occupation>
+    <occupationCategory>engineering</occupationCategory>
+    <createdAt>2026-11-26T16:55:38+00:00</createdAt>
+    <salaryInformation>
+        <min>70000.00</min>
+        <max>90000.00</max>
+        <currencySymbol>€</currencySymbol>
+        <currencyCode>EUR</currencyCode>
+        <type>yearly</type>
+    </salaryInformation>
+</position>
+
+<position>
+    <id>2903246</id>
+    <office>Amsterdam</office>
+    <department>CEO Office</department>
+    <name>Business Development Representative (d/f/m)</name>
+    <jobDescriptions></jobDescriptions>
+    <employmentType>permanent</employmentType>
+    <seniority>entry-level</seniority>
+    <schedule>full-or-part-time</schedule>
+    <occupation>general_and_other_sales_and_business_development</occupation>
+    <occupationCategory>sales_and_business_development</occupationCategory>
+    <createdAt>2026-11-24T13:21:25+00:00</createdAt>
+</position>
+
+</workzag-jobs>

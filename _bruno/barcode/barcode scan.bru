@@ -1,0 +1,36 @@
+meta {
+  name: barcode scan
+  type: http
+  seq: 2
+}
+
+docs {
+  pyzbar-Detection -> 200 {results[{data,type,rect}], count, file_name}.
+}
+
+post {
+  url: {{baseUrlBarcode}}/v1/barcode
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/qr_test.png)
+  ~file_url: https://example.com/barcodes.png
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("results");
+    expect(body).to.have.property("count");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

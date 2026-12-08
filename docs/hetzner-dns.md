@@ -150,6 +150,29 @@ python -m tools.hetzner_dns services --json
 Globale Flags je Unterbefehl: `--json` (maschinenlesbare Ausgabe),
 `-v/--verbose` (Debug-Logging auf stderr, nie mit Token).
 
+### Makefile-Variante
+
+Die häufigsten Abläufe gibt es zusätzlich als Make-Ziele (Übersicht:
+`make help`). Sie verwenden automatisch die Projekt-`venv`, laden die `.env`
+(ein bereits exportierter `HETZNER_API_TOKEN` hat Vorrang) und melden einen
+fehlenden Token mit Hinweis statt mit einem Traceback. Alle Ziele **ohne**
+`-apply` sind Dry-Runs:
+
+| Make-Ziel | CLI-Entsprechung |
+|---|---|
+| `make registry` | `… services` (ohne API-Zugriff, kein Token nötig) |
+| `make dns` (zusätzlich `DNS_ARGS="--sort host"`) | `… list` |
+| `make dns-get SERVICE=asr-small` | `… get asr-small` |
+| `make dns-set SERVICE=asr-small HOST=b02` | `… set asr-small b02` (Dry-Run) |
+| `make dns-apply SERVICE=asr-small HOST=b02` | `… set asr-small b02 --apply` |
+| `make dns-bulk HOST=b03` | `… bulk --host b03` (Dry-Run) |
+| `make dns-bulk-apply HOST=b03` | `… bulk --host b03 --apply` |
+| `make dns-sync` / `make dns-sync-apply` | `… sync` / `… sync --apply` |
+| `make deploy-targets HOST=b02` | `python3 tools/deploy_targets.py b02` |
+
+Fehlen `SERVICE` bzw. `HOST`, bricht das jeweilige Ziel mit einem
+Aufruf-Hinweis ab, statt die CLI mit unvollständigen Argumenten zu starten.
+
 ### 5.1 `list` – DNS-Einträge anzeigen
 
 ```bash

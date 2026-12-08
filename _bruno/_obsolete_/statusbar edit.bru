@@ -1,0 +1,21 @@
+meta {
+  name: statusbar edit
+  type: http
+  seq: 36
+}
+
+post {
+  url: {{baseUrl}}/statusbar/v1/statusbar/edit
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  image: @file(/Users/christianbister/Desktop/Simulator Screenshot - iPhone 15 Pro Max - 2026-03-28 at 23.05.39.png)
+  type: ios
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

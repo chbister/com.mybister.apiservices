@@ -144,6 +144,18 @@
       "description": "ICS-Kalendergenerator (Termine & Geburtstage, Node.js)",
       "compose_service": "ics",
       "host": "b02"
+    },
+    {
+      "id": "crawler",
+      "description": "Stellenanzeigen-Crawler (Node.js, Karriereportale)",
+      "compose_service": "crawler",
+      "host": "b02"
+    },
+    {
+      "id": "imageconvert",
+      "description": "Bildkonvertierung (sharp, Node.js)",
+      "compose_service": "imageconvert",
+      "host": "b02"
     }
   ],
   "components": [

@@ -48,6 +48,20 @@ Example:
 TEST_BASE_URL=http://localhost:8080 SERVICE_STARTUP_TIMEOUT=600 pytest -s tests/
 ```
 
+### Makefile shortcuts
+
+```bash
+make test-e2e                             # full suite (TEST_BASE_URL overridable)
+make test-service SERVICE=imageconvert    # health + E2E tests of a single service
+make dev-service SERVICE=imageconvert     # build & start only that service + traefik-dev
+make dev-service-stop SERVICE=imageconvert
+```
+
+`test-service` sets `TEST_SERVICES=<service>` and filters with `-k` on the
+test names of that service, so only its health check and E2E tests run. The
+dev stack has to be up (`make up-dev`, or `make dev-service` for a single
+service under `http://localhost/<service>/…`).
+
 ## How CI Works
 
 The GitHub Actions workflow (`.github/workflows/ci.yml`) performs the following steps on every pull request and push to the `main` branch:

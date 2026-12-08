@@ -1,0 +1,31 @@
+meta {
+  name: barcode highlight
+  type: http
+  seq: 3
+}
+
+docs {
+  Gleicher Upload, Antwort ist ein PNG-Stream mit hervorgehobenen Rahmen.
+  500, wenn kein Code im Bild gefunden wird.
+}
+
+post {
+  url: {{baseUrlBarcode}}/v1/barcode/highlight
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/qr_test.png)
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
