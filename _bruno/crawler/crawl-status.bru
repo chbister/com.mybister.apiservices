@@ -1,0 +1,39 @@
+meta {
+  name: crawl status
+  type: http
+  seq: 5
+}
+
+docs {
+  Polling des Crawl-Status nach "crawl first job": processing -> delivered
+  (CrawlResult an callback_url zugestellt) | failed. Unbekannte task_id -> 404
+  (Task-Store liegt im Speicher und leert sich bei jedem Restart).
+
+  task_id hier an den jeweiligen Lauf anpassen (standard: 06d4be41-7b1a-4b28-b86c-91722248b676 (uuid)).
+  delivered bedeutet nur "zugestellt" – die Daten selbst liegen im
+  callback-tester (Request "callback tester list").
+}
+
+get {
+  url: {{baseUrlCrawler}}/v1/crawl/06d4be41-7b1a-4b28-b86c-91722248b676
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Status ist processing, delivered oder failed", function() {
+    const body = res.getBody();
+    expect(["processing", "delivered", "failed"]).to.include(body.status);
+  });
+  test("task_id stimmt ueberein", function() {
+    expect(res.getBody().task_id).to.equal("06d4be41-7b1a-4b28-b86c-91722248b676");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

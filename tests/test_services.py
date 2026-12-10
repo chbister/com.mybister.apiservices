@@ -1,6 +1,7 @@
 import pytest
 import httpx
 import base64
+import json
 import time
 import os
 
@@ -431,3 +432,131 @@ def test_imageconvert_rejects_heic_input():
 
     assert response.status_code == 400
     assert "HEIC/HEVC" in response.json()["error"]
+
+
+# --- html2pdf (Playwright/Chromium, Node.js) --------------------------------
+
+HTML2PDF_SAMPLE = "<html><body><h1>E2E Test</h1></body></html>"
+
+
+@pytest.mark.service("html2pdf")
+def test_html2pdf_convert_returns_pdf():
+    """A raw HTML body comes back as a binary PDF stream."""
+    url = f"{BASE_URL}/html2pdf/v1/convert"
+    response = httpx.post(
+        url,
+        content=HTML2PDF_SAMPLE,
+        headers={"content-type": "text/plain"},
+        timeout=60.0,
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content[:5] == b"%PDF-"
+    assert response.headers["content-disposition"].endswith('filename="output.pdf"')
+    assert int(response.headers["x-output-bytes"]) > 0
+
+
+@pytest.mark.service("html2pdf")
+def test_html2pdf_accepts_json_body():
+    """The JSON variant {"html": "..."} is accepted as well."""
+    url = f"{BASE_URL}/html2pdf/v1/convert"
+    response = httpx.post(url, json={"html": HTML2PDF_SAMPLE}, timeout=60.0)
+
+    assert response.status_code == 200
+    assert response.content[:5] == b"%PDF-"
+
+
+@pytest.mark.service("html2pdf")
+def test_html2pdf_requires_html():
+    """An empty body is a 400, not a 500."""
+    url = f"{BASE_URL}/html2pdf/v1/convert"
+    response = httpx.post(
+        url,
+        content="",
+        headers={"content-type": "text/plain"},
+        timeout=30.0,
+    )
+
+    assert response.status_code == 400
+    assert "No HTML content" in response.json()["error"]
+
+
+# --- audiosplit (ffmpeg, Node.js) -------------------------------------------
+
+AUDIOSPLIT_MP3 = "tests/data/split_test.mp3"
+
+AUDIOSPLIT_CHAPTERS = [
+    {"startTime": 0, "duration": 1.5, "filename": "split_test-chapter-01.mp3"},
+    {"startTime": 1.5, "duration": 1.5, "filename": "split_test-chapter-02.mp3"},
+]
+
+
+@pytest.mark.service("audiosplit")
+def test_audiosplit_requires_file():
+    """A request without a multipart file is a 400, not a 500."""
+    url = f"{BASE_URL}/audiosplit/v1/split"
+    response = httpx.post(url, data={"chapters": json.dumps(AUDIOSPLIT_CHAPTERS)}, timeout=30.0)
+
+    assert response.status_code == 400
+    assert "No file uploaded" in response.json()["error"]
+
+
+@pytest.mark.service("audiosplit")
+def test_audiosplit_rejects_invalid_chapters():
+    """Malformed chapters JSON is a 400 and the upload is discarded."""
+    url = f"{BASE_URL}/audiosplit/v1/split"
+    with open(AUDIOSPLIT_MP3, "rb") as f:
+        response = httpx.post(
+            url,
+            files={"file": ("split_test.mp3", f.read(), "audio/mpeg")},
+            data={"chapters": "not-json"},
+            timeout=60.0,
+        )
+
+    assert response.status_code == 400
+    assert "Invalid chapters JSON" in response.json()["error"]
+
+
+@pytest.mark.service("audiosplit")
+def test_audiosplit_split_list_and_download():
+    """Split an audio file into chapters, list them and download one + the zip."""
+    url = f"{BASE_URL}/audiosplit/v1/split"
+    with open(AUDIOSPLIT_MP3, "rb") as f:
+        response = httpx.post(
+            url,
+            files={"file": ("split_test.mp3", f.read(), "audio/mpeg")},
+            data={"chapters": json.dumps(AUDIOSPLIT_CHAPTERS)},
+            timeout=120.0,
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    file_id = body["fileId"]
+    assert len(body["files"]) == 2
+    assert body["files"][0]["fileName"] == "split_test-chapter-01.mp3"
+
+    listed = httpx.get(f"{BASE_URL}/audiosplit/v1/chunks/{file_id}", timeout=30.0)
+    assert listed.status_code == 200
+    assert len(listed.json()["files"]) == 2
+
+    chunk = httpx.get(
+        f"{BASE_URL}/audiosplit/v1/chunks/{file_id}/split_test-chapter-01.mp3", timeout=30.0
+    )
+    assert chunk.status_code == 200
+    assert chunk.content[:3] in (b"ID3", b"\xff\xfb", b"\xff\xf3")  # MP3 magic
+
+    zip_file = httpx.get(f"{BASE_URL}/audiosplit/v1/chunks/{file_id}/zip", timeout=60.0)
+    assert zip_file.status_code == 200
+    assert zip_file.headers["content-type"] == "application/zip"
+    assert zip_file.content[:2] == b"PK"
+
+
+@pytest.mark.service("audiosplit")
+def test_audiosplit_unknown_id_is_404():
+    """An unknown chunk id does not leak a 500."""
+    url = f"{BASE_URL}/audiosplit/v1/chunks/doesnotexist"
+    response = httpx.get(url, timeout=30.0)
+
+    assert response.status_code == 404
+    assert response.json()["error"] == "Chunks folder not found"

@@ -1,0 +1,48 @@
+meta {
+  name: asr sync upload copy
+  type: http
+  seq: 6
+}
+
+post {
+  url: https://asr-large.api.mybister.com/v1/asr
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(/Users/christianbister/DevLab/Fuenf_Minuten_vor_der_Agenda.m4a) @contentType(audio/mp4)
+  language: de
+  ~timestamps: true
+  ~vad_filter: true
+  ~force_async: false
+  ~file_url: https://www.igmetall.de/presse/pressemitteilungen/2026/pressekonferenz-4-tarifverhandlung-me
+}
+
+vars:pre-request {
+  API_KEY: 3khwC5rNeWa9xRdfAzUs7lOJqpSTgButi0yKobZXEFGcIM1DH68PQjvn
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("text");
+    expect(body).to.have.property("segments");
+    expect(body).to.have.property("language");
+    expect(body).to.have.property("metadata");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Synchroner Transkriptions-Upload mit kurzer Datei -> 200 {text, language, segments[], metadata{}}.
+  Deaktivierter Parameter file_url: remote-Datei stattdessen hochladen lassen
+  (achtung: file_url loest IMMER async aus, also 202 + job_id).
+}

@@ -1,0 +1,45 @@
+meta {
+  name: convert html (raw body)
+  type: http
+  seq: 2
+}
+
+docs {
+  Legacy-Vertrag der Alt-Instanz: roher HTML-Textbody (text/plain) -> PDF.
+  Genau so senden die n8n-Workflows (Knoten "PDF").
+  Antwort ist BINAER (application/pdf) - daher nur Statuscode/Content-Type getestet.
+}
+
+post {
+  url: {{baseUrlHtml2pdf}}/v1/convert
+  body: raw
+  auth: inherit
+}
+
+headers {
+  Content-Type: text/plain
+}
+
+body:raw {
+  <html>
+    <head><meta charset="utf-8"><title>Bruno Test</title></head>
+    <body>
+      <h1>HTML2PDF Test</h1>
+      <p>Erzeugt aus der Bruno-Collection _bruno/html2pdf/.</p>
+    </body>
+  </html>
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort ist ein PDF", function() {
+    expect(res.getResponseData().headers["content-type"]).to.include("application/pdf");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

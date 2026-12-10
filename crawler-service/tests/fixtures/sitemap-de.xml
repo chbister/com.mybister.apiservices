@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="/__sitemap__/style.xsl"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+        <loc>https://jobs.example.com/de</loc>
+        <lastmod>2026-11-30T14:01:24Z</lastmod>
+    </url>
+    <url>
+        <loc>https://jobs.example.com/de/gamma-role-1003-ex0003</loc>
+        <lastmod>2026-11-30T14:01:26Z</lastmod>
+    </url>
+    <url>
+        <loc>https://jobs.example.com/de/alpha-role-1001-ex0001</loc>
+        <lastmod>2026-11-30T14:01:26Z</lastmod>
+    </url>
+    <url>
+        <loc>https://jobs.example.com/de/beta-role-1002-ex0002</loc>
+        <lastmod>2026-11-29T09:00:00Z</lastmod>
+    </url>
+</urlset>

@@ -4,13 +4,8 @@ meta {
   seq: 1
 }
 
-docs {
-  Gesundheitscheck (in Prod OHNE API-Key erreichbar, eigener Traefik-Router).
-  Fuer andere Modelle baseUrlAsrSmall/Medium/Large verwenden.
-}
-
 get {
-  url: {{baseUrlAsrTiny}}/health
+  url: {{baseUrlAsrLarge}}/health
   body: none
   auth: inherit
 }
@@ -31,4 +26,9 @@ tests {
 settings {
   encodeUrl: true
   timeout: 0
+}
+
+docs {
+  Gesundheitscheck (in Prod OHNE API-Key erreichbar, eigener Traefik-Router).
+  Fuer andere Modelle baseUrlAsrSmall/Medium/Large verwenden.
 }

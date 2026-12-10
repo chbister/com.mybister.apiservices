@@ -1,6 +1,6 @@
 # API Services Project
 
-This project provides a robust, containerized suite of AI microservices covering **Speech-to-Text (ASR), Speaker Diarization, Text-to-Speech, Sentiment & Emotion Analysis, OCR, Document Extraction, NER, Resume Parsing, QR/Barcode Recognition, Audio Conversion, Image Conversion, and Result Aggregation** – all routed via Traefik and orchestrated with Docker Compose.
+This project provides a robust, containerized suite of AI microservices covering **Speech-to-Text (ASR), Speaker Diarization, Text-to-Speech, Sentiment & Emotion Analysis, OCR, Document Extraction, NER, Resume Parsing, QR/Barcode Recognition, Audio Conversion, Image Conversion, HTML-to-PDF Rendering, Audio Chapter Splitting, and Result Aggregation** – all routed via Traefik and orchestrated with Docker Compose.
 
 ## 🚀 Architecture Overview
 
@@ -16,6 +16,8 @@ The system is designed with a **Traefik-based routing** pattern. All external tr
 7.  **Document Services** (CareerGraph profile): OCR (async, with dedicated worker), Resume parsing, Text/URL extraction, NER.
 8.  **Recognition Services**: Barcode/QR detection from images, QR code generation, food recognition (zero-shot).
 9.  **Image Conversion Service**: server-side image conversion with sharp (`imageconvert`, JPEG/PNG/WebP output).
+10. **HTML to PDF Service**: Playwright/Chromium rendering of HTML to PDF (`html2pdf`, migrated from the standalone container on b02).
+11. **Audio Split Service**: ffmpeg-based chapter splitting of audio files with zip download (`audiosplit`, migrated from the standalone container on b02).
 
 ---
 
@@ -79,6 +81,16 @@ All emotion services share the same code base; the model is selected via `EMOTIO
 - **Emotion (State)**: `POST https://emotion-state.api.mybister.com/v1/emotion` – 7 core psychological states.
 - **Emotion (Vibe)**: `POST https://emotion-vibe.api.mybister.com/v1/emotion` – 1-5 star rating.
 - **Emotion (Hate)**: `POST https://emotion-hate.api.mybister.com/v1/emotion` – hate-speech classifier (`cardiffnlp/twitter-roberta-base-hate`).
+
+### 3a. LLM (local text generation)
+- **Endpoint**: `POST https://llm.api.mybister.com/v1/generate` – generic text generation on CPU.
+- **Params**: `prompt` (1–8000 chars, required), `system` (optional), `max_tokens` (default 200),
+  `temperature` (default 0.7, `0` = greedy).
+- **Response**: `{text, model}`. Model via `LLM_MODEL_ID` (default `Qwen/Qwen2.5-1.5B-Instruct`),
+  loaded once at startup from the shared `hf_cache` volume. First start downloads the model (~3 GB);
+  generation on CPU takes roughly 5–20 s per call.
+- Used by the n8n workflow „browseric comments fetch" to draft reply texts (generation only,
+  nothing is sent to Instagram).
 
 ### 4. Debug Processor (The Aggregator)
 Combines ASR results with all analysis services.
@@ -207,6 +219,29 @@ Recruiting Intelligence platform (stateless, no database).
 - **Adapters**: `greenhouse`, `lever`, `personio`, `taleo`, `generic_jsonld`, `generic_html`
   (list/detail) and `generic_playwright` (JavaScript-heavy pages, lazy). Every job is
   validated against `crawler-service/contracts/unified-job.v1.schema.json` before delivery.
+- **Sitemap discovery**: for portals whose list pages are empty SPAs (e.g.
+  `jobs.mercedes-benz.com`, Nuxt with `ssr:false`), the generic adapters discover detail
+  URLs via the portal sitemap instead of scraping the list page: `robots.txt`
+  `Sitemap:` hint → sitemap index → sub-sitemaps → detail pages (SSR, JSON-LD parsed
+  by `generic_jsonld`). Configure in `adapter_config`:
+  - `sitemap`: `true` (resolve via robots.txt hint, fallback `/sitemap.xml`) or an
+    explicit sitemap URL; the path also activates automatically when `career_url` ends
+    in `.xml`.
+  - `max_jobs`: per-run cap (default 50, hard cap 1000) – the sitemap is sorted
+    deterministically by `loc`.
+  - `seen_urls`: URLs already crawled in earlier runs (the `original_url` values of
+    previous results). Filtered out before `max_jobs`, so **multiple runs jointly
+    cover the full set** (the service itself stays stateless).
+  - `sitemap_url_pattern`: optional regex to skip non-job sitemap entries
+    (home/category pages); entries without a `JobPosting` are skipped silently anyway.
+  - Example (Mercedes-Benz): `{"career_url": "https://jobs.mercedes-benz.com/de",
+    "adapter_type": "generic_jsonld", "adapter_config": {"sitemap": true}}`. Note the
+    run time: ~1 req/s rate limit ⇒ a full pass over ~950 detail pages takes ~16 min
+    and blocks the (sequential) task queue – prefer fewer, larger runs over many small ones.
+- **Detect**: detects JS apps (React/Angular/`__nuxt`), career URLs whose keyword is a
+  hostname label (`jobs.…`), and treats an `Sitemap:` hint in `robots.txt` as a discovery
+  signal (`generic_jsonld` at 0.4) – for `https://jobs.mercedes-benz.com/` this yields
+  `adapter_type: generic_jsonld` instead of `null`.
 - **Robustness**: SSRF guard (including per-redirect and DNS checks), `robots.txt` per
   host, per-domain rate limiting, retries with backoff, response size cap, conditional
   requests via `known_etags`, optional content-addressable artifact upload to S3.
@@ -221,9 +256,8 @@ Recruiting Intelligence platform (stateless, no database).
   `S3_REGION`/`S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` (empty = no artifact upload).
 - **Scaling**: the task queue and task map live in process memory – run **exactly one**
   replica (`crawler` has no `--scale` in the Makefile on purpose).
-- **Tests**: 149 Vitest unit tests without network dependency
+- **Tests**: 200 Vitest unit tests without network dependency
   (`cd crawler-service && npm test`); E2E health/validation tests in `tests/test_services.py`.
-
 
 ### 16. Image Convert (Node.js, `imageconvert-service`)
 Server-side image conversion with [sharp](https://sharp.pixelplumbing.com/) – clients never need
@@ -254,6 +288,56 @@ ImageMagick or a local toolchain. Migrated from the standalone repo `chbister/im
 - **Tests**: E2E health/conversion/validation tests in `tests/test_services.py`
   (marker `service("imageconvert")`); Bruno collection `_bruno/imageconvert/`.
 
+### 17. HTML to PDF (Node.js, `html2pdf-service`)
+HTML → PDF with [Playwright/Chromium](https://playwright.dev/) – the same base technology the
+suite already uses in `crawler-service` and `browseric-service`. Migrated from the standalone
+container `html2pdf` (image `html2pdf-playwright-service`, built locally on b02, no
+Traefik/registry/DNS/monitoring).
+- **Convert**: `POST https://html2pdf.api.mybister.com/v1/convert` – the HTML comes as a **raw
+  text body** (`text/plain`, the contract of the old instance, used by n8n) or as JSON
+  `{"html": "..."}`. The PDF comes back as a binary stream (`application/pdf`,
+  `Content-Disposition: attachment; filename="output.pdf"`).
+- **Rendering**: A4, `printBackground`, header/footer with page `x / y` and the creation date
+  (identical to the old instance). One Chromium process is reused across requests
+  (`HTML2PDF_CONCURRENCY` parallel pages, default 2) instead of launching a browser per request.
+- **Errors**: `400` (empty body / invalid JSON), `413` (body above `HTML2PDF_MAX_BODY_BYTES`),
+  `504` (rendering slower than `HTML2PDF_TIMEOUT_MS`), `500`.
+- **Health**: `GET https://html2pdf.api.mybister.com/health` (free of the API key).
+- **Prod**: host `html2pdf.api.mybister.com` on **b02** (`tools/service_registry.json`),
+  Traefik ForwardAuth on all routes except `/health`.
+- **Dev**: path routing `http://localhost/html2pdf/...` (container `html2pdf-dev`,
+  image `html2pdf:local`).
+- **Config**: `HTML2PDF_MAX_BODY_BYTES` (default 5242880 = 5 MB), `HTML2PDF_TIMEOUT_MS`
+  (default 30000), `HTML2PDF_CONCURRENCY` (default 2).
+- **Consumers**: n8n workflows "SVM Turnierteilnehmer und Zahlungen Workflow" and
+  "Webuntis RKRS Laslo Hausaufgaben" (both used `http://html2pdf:3000/convert` against the
+  old container – switch to the new host + `X-API-Key` before the old container is removed).
+- **Tests**: E2E tests in `tests/test_services.py` (marker `service("html2pdf")`);
+  Bruno collection `_bruno/html2pdf/`.
+
+### 18. Audio Split (Node.js, `audiosplit-service`)
+Chapter-based audio splitting with ffmpeg – the audio is cut into one file per chapter and can
+be fetched individually or as a zip. Migrated from the standalone container `mybblinkist`
+(image `mybblinkist-audio-processor`, built locally on b02, no Traefik/registry/DNS/monitoring).
+- **Split**: `POST https://audiosplit.api.mybister.com/v1/split` – multipart with `file` and
+  `chapters` (JSON string `[{"startTime": 0, "duration": 12.5, "filename": "book-chapter-01.mp3"}]`).
+  Response: `{"fileId": "...", "files": [{"fileName": "...", "url": "/v1/chunks/<fileId>/<fileName>"}]}`.
+- **Download**: `GET /v1/chunks/{fileId}` (JSON list), `GET /v1/chunks/{fileId}/zip` (all chunks
+  as zip), `GET /v1/chunks/{fileId}/{fileName}` (single chunk).
+- **Not stateless**: chunks live in the volume `audiosplit_data`; expired entries are removed
+  after `AUDIOSPLIT_TTL_HOURS` (default 24 h, `0` disables the cleanup).
+- **Errors**: `400` (no file / invalid chapters JSON / invalid chapter field), `404` (unknown
+  `fileId` or chunk), `413` (upload above `AUDIOSPLIT_MAX_UPLOAD_BYTES`), `500`.
+- **Auth**: Traefik ForwardAuth only (`X-API-Key`) – unlike the old instance, which checked the
+  key itself inside the service.
+- **Prod**: host `audiosplit.api.mybister.com` on **b02**; **Dev**: `http://localhost/audiosplit/...`
+  (container `audiosplit-dev`, image `audiosplit:local`).
+- **Config**: `AUDIOSPLIT_UPLOAD_DIR` (default `/data/uploads`), `AUDIOSPLIT_MAX_UPLOAD_BYTES`
+  (default 536870912 = 512 MB), `AUDIOSPLIT_TTL_HOURS` (default 24).
+- **Consumers**: `blinkist-chrome-plugin` (previously `https://mybapi.mybister.com/blinkist/*`
+  via an Nginx Proxy Manager – the plugin needs its URL switched to the new host).
+- **Tests**: E2E tests incl. a real split in `tests/test_services.py`
+  (marker `service("audiosplit")`); Bruno collection `_bruno/audiosplit/`.
 
 ---
 

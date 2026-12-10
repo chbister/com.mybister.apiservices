@@ -184,6 +184,16 @@ export function createCrawlerService({
       for (const ref of refs) {
         try {
           const fetched = await adapter.fetchJob(ctx, ref);
+          if (!fetched || fetched.raw === null || fetched.raw === undefined) {
+            // Adapter meldet: hier ist nichts auswertbar (z. B. Sitemap-Eintrag
+            // ohne JobPosting – Start-/Kategorieseite). Stiller Uebersprung,
+            // kein Fehler, kein Leer-Job.
+            logger.info('Detailseite ohne auswertbare Job-Daten uebersprungen', {
+              task_id: task.task_id,
+              url: ref.url ?? null,
+            });
+            continue;
+          }
           try {
             const job = adapter.normalizeJob(fetched.raw, {
               crawledAt: crawledAt(),

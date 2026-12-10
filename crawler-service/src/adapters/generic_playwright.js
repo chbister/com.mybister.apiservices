@@ -74,7 +74,10 @@ export default {
     if (!html) {
       return null;
     }
-    const looksLikeJsApp = /(<div[^>]+id=["'](root|app|__next)["']|__NEXT_DATA__|ng-app|data-reactroot)/i.test(html);
+    // JS-App-Marker: React (root/__next), Angular (ng-app), Vue/Nuxt
+    // (__nuxt, data-nuxt) – Nuxt-Seiten wie jobs.mercedes-benz.com fielen
+    // frueher durch, weil nur root/app/__next bekannt waren.
+    const looksLikeJsApp = /(<div[^>]+id=["'](root|app|__next|__nuxt)["']|data-nuxt|__NEXT_DATA__|ng-app|data-reactroot)/i.test(html);
     const staticLinks = jobLinksFromHtml(html, String(url));
     if (looksLikeJsApp && staticLinks.length === 0) {
       return {

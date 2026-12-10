@@ -1,0 +1,74 @@
+meta {
+  name: crawl first job (mercedes sitemap)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrlCrawler}}/v1/crawl
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "task_id": "bruno-first-crawl-002",
+    "callback_url": "{{callbackBaseUrl}}/listen",
+    "career_source": {
+      "career_url": "https://jobs.mercedes-benz.com/de",
+      "adapter_type": "generic_jsonld",
+      "adapter_config": {
+        "sitemap": true,
+        "max_jobs": 3
+      }
+    }
+  }
+}
+
+tests {
+  test("HTTP 202 accepted", function() {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("Antwort enthaelt task_id und status", function() {
+    const body = res.getBody();
+    expect(body.task_id).to.equal("bruno-first-crawl-002");
+    expect(body.status).to.equal("accepted");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  ERSTER ECHTER CRAWL: nimmt einen vollstaendigen CrawlTask an (202), die
+  Verarbeitung laeuft asynchron, das CrawlResult kommt per POST an
+  callback_url. Abbruch danach: GET {{baseUrlCrawler}}/v1/crawl/<task_id>
+  (Request "crawl status"), Empfang pruefen: callback-tester "list".
+  
+  Beispiel: jobs.mercedes-benz.com ueber Sitemap-Discovery (die Listenseiten
+  sind leere SPAs – Detail-URLs kommen aus robots.txt Sitemap -> Index ->
+  Sub-Sitemaps, geparst wird das JSON-LD der SSR-Detailseiten).
+  max_jobs begrenzt JESEN Lauf; fuer mehr Stellen entweder max_jobs erhoehen
+  oder mit seen_urls fortsetzen (siehe unten), bis der ganze Satz erfasst ist.
+  
+  IDEMPOTENZ: gleiche task_id erneut senden -> 202, aber KEIN zweiter Lauf.
+  Für einen frischen Crawl die task_id hochzaehlen (bruno-first-crawl-003, ...).
+  
+  FORTSETZUNG: Lauf 1 holt die ersten max_jobs; fuer Lauf 2 die bereits
+  gelieferten original_url als adapter_config.seen_urls mitgeben:
+  "seen_urls": ["https://jobs.mercedes-benz.com/de/...", ...]
+  
+  callback_url: in local = callback-tester (host.docker.internal, via Traefik
+  erreichbar), in Prod die passende Umgebungs-Variable – ein signiertes
+  Management-App-URL, oder der callback-tester Prod-Endpunkt.
+  
+  Hinweis Laufzeit: RATE_LIMIT_PER_DOMAIN (1 req/s) -> ~950 Detailseiten
+  entsprechen ~16 Min; die Task-Queue ist sequenziell, also lieber wenige
+  grosse Laeufe als viele kleine.
+}

@@ -67,6 +67,7 @@ Ohne diesen Auflauf antworten `status`/`download` mit `404`.
 | `assets/sample.pdf` | OCR-PDF, OCR-PDF-Service, TTS |
 | `assets/ocr_test.png` | OCR, Food-Detection, Statusbar, Image-Convert (Kopie aus `tests/data/`) |
 | `assets/qr_test.png` | Barcode-Detection (Kopie aus `tests/data/`) |
+| `assets/split_test.mp3` | Audio-Split-Kapitelfixtures (Kopie aus `tests/data/`) |
 
 Pfade werden relativ zum Collection-Root aufgeloest (`@file(assets/...)`).
 Falls die App-Version einen Dateipfad anders aufloest, in den betroffenen Requests

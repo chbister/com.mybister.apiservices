@@ -233,7 +233,7 @@ export function createApp({
     }
 
     try {
-      const detection = await detectAdapter({ logger, http: crawler.detectHttp }, body.url);
+      const detection = await detectAdapter({ logger, http: crawler.detectHttp, robots: crawler.robots }, body.url);
       return res.json(detection);
     } catch (err) {
       if (err instanceof SsrfError || err?.errorClass === 'SsrfBlocked') {

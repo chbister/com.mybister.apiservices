@@ -156,6 +156,18 @@
       "description": "Bildkonvertierung (sharp, Node.js)",
       "compose_service": "imageconvert",
       "host": "b02"
+    },
+    {
+      "id": "html2pdf",
+      "description": "HTML -> PDF (Playwright/Chromium, Node.js)",
+      "compose_service": "html2pdf",
+      "host": "b02"
+    },
+    {
+      "id": "audiosplit",
+      "description": "Audio-Kapitel-Splitting (ffmpeg, Node.js)",
+      "compose_service": "audiosplit",
+      "host": "b02"
     }
   ],
   "components": [

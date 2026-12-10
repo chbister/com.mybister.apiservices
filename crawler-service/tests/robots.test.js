@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRobotsChecker, isPathAllowed, parseRobotsTxt } from '../src/lib/robots.js';
+import { createRobotsChecker, isPathAllowed, parseRobotsTxt, parseSitemapHints } from '../src/lib/robots.js';
 import { createTestLogger, stubHttpClient } from './helpers.js';
 
 describe('parseRobotsTxt', () => {
@@ -96,5 +96,80 @@ describe('createRobotsChecker', () => {
     const checker = createRobotsChecker({ client: http, logger });
     expect(await checker.isAllowed('https://acme.example/jobs/1')).toBe(true);
     expect(lines.some((line) => line.level === 'warn')).toBe(true);
+  });
+});
+
+describe('parseSitemapHints', () => {
+  it('liest alle Sitemap:-Hinweise unabhaengig von Gruppen', () => {
+    const hints = parseSitemapHints(
+      [
+        '# Kommentar',
+        'User-agent: *',
+        'Allow: /',
+        '',
+        'Sitemap: https://acme.example/sitemap.xml',
+        'sitemap: https://acme.example/more-sitemaps.xml',
+        'Disallow: /intern/',
+        'X-Sitemap: https://acme.example/kein-hinweis.xml',
+      ].join('\n')
+    );
+    expect(hints).toEqual([
+      'https://acme.example/sitemap.xml',
+      'https://acme.example/more-sitemaps.xml',
+    ]);
+  });
+
+  it('gibt [] fuer leeren/unvollstaendigen Inhalt zurueck', () => {
+    expect(parseSitemapHints('')).toEqual([]);
+    expect(parseSitemapHints('User-agent: *\nAllow: /')).toEqual([]);
+    expect(parseSitemapHints('Sitemap:')).toEqual([]);
+    expect(parseSitemapHints(null)).toEqual([]);
+  });
+});
+
+describe('checker.getSitemaps', () => {
+  it('liefert die robots-Hinweise und cached den Abruf', async () => {
+    const http = stubHttpClient({
+      'https://acme.example/robots.txt': {
+        status: 200,
+        body: 'User-agent: *\nAllow: /\nSitemap: https://acme.example/sitemap.xml',
+      },
+    });
+    const checker = createRobotsChecker({ client: http, logger: createTestLogger().logger });
+    expect(await checker.getSitemaps('https://acme.example/karriere')).toEqual([
+      'https://acme.example/sitemap.xml',
+    ]);
+    // Zweiter Aufruf (auch mit anderer Pfad-URL) nutzt den Cache.
+    expect(await checker.getSitemaps('https://acme.example/jobs/1')).toEqual([
+      'https://acme.example/sitemap.xml',
+    ]);
+    expect(http.calls).toHaveLength(1);
+  });
+
+  it('gibt [] bei 404, Abruffehler und blockierten Hostnamen zurueck', async () => {
+    const http = stubHttpClient({
+      'https://acme.example/robots.txt': { status: 404, body: '' },
+      'https://down.example/robots.txt': () => {
+        throw Object.assign(new Error('timeout'), { errorClass: 'Timeout' });
+      },
+    });
+    const checker = createRobotsChecker({ client: http, logger: createTestLogger().logger });
+    expect(await checker.getSitemaps('https://acme.example/')).toEqual([]);
+    expect(await checker.getSitemaps('https://down.example/')).toEqual([]);
+    expect(await checker.getSitemaps('http://127.0.0.1/')).toEqual([]);
+    expect(await checker.getSitemaps('nicht-eine-url')).toEqual([]);
+  });
+
+  it('teilt sich den Cache mit isAllowed (ein robots.txt-Abruf)', async () => {
+    const http = stubHttpClient({
+      'https://acme.example/robots.txt': {
+        status: 200,
+        body: 'User-agent: *\nDisallow: /privat/\nSitemap: https://acme.example/sitemap.xml',
+      },
+    });
+    const checker = createRobotsChecker({ client: http, logger: createTestLogger().logger });
+    expect(await checker.getSitemaps('https://acme.example/')).toHaveLength(1);
+    expect(await checker.isAllowed('https://acme.example/privat/x')).toBe(false);
+    expect(http.calls).toHaveLength(1);
   });
 });

@@ -2,16 +2,19 @@
  * Generischer JSON-LD-Adapter: extrahiert JobPosting-Objekte aus
  * application/ld+json-Bloecken (auch Arrays, @graph und ItemList).
  *
- * Pagination nur ueber max_pages aus der Start-URL bzw. adapter_config
- * (list_urls bzw. page_param) – KEINE Link-Folge ueber die Listing-Seiten
- * hinaus; gefolgt werden ausschliesslich JobPosting-Detail-URLs.
+ * Discovery: ueber listingPages (max_pages/list_urls/page_param) ODER ueber
+ * die Sitemap des Portals (adapter_config.sitemap, career_url endet auf
+ * .xml) – letzteres fuer Sites mit leeren SPA-Listenseiten (z. B.
+ * jobs.mercedes-benz.com). Gefolgt wird ausschliesslich JobPosting-Detail-URLs.
  */
 import {
   collectJobPostings,
   detectByUrlAndHtml,
   extractJsonLdObjects,
   listingPages,
+  looksLikeCareerUrl,
 } from './common.js';
+import { sitemapJobUrls, validateSitemapConfig } from '../lib/sitemap.js';
 import {
   createUnifiedJob,
   formatSalary,
@@ -99,7 +102,22 @@ export default {
         evidence.push(`JSON-LD JobPosting-Block gefunden (${postings.length})`);
       }
     }
-    if (confidence === 0 && /\/(jobs?|stellen|karriere|career|position)(\/|$|\?)/i.test(String(url))) {
+    // Sitemap-Hinweis in robots.txt: Detail-URLs sind discoverbar, auch wenn
+    // die (SPA-)Listenseite leer bleibt. Schlaegt den generischen
+    // URL-Fallback (0.3) und dem Playwright-Kandidaten (0.35) – Sitemap +
+    // SSR-Detailseite ist der biligere und korrektere Weg.
+    if (confidence === 0 && typeof ctx?.robots?.getSitemaps === 'function') {
+      try {
+        const hints = await ctx.robots.getSitemaps(url);
+        if (hints.length > 0) {
+          confidence = 0.4;
+          evidence.push(`robots.txt nennt ${hints.length} Sitemap(s) – Discovery ueber Sitemap moeglich`);
+        }
+      } catch {
+        // Detect darf den Endpoint nie fehlschlagen lassen.
+      }
+    }
+    if (confidence === 0 && looksLikeCareerUrl(url)) {
       confidence = 0.3;
       evidence.push('URL-Muster: Karrierepfad ohne ATS-Signale');
     }
@@ -121,6 +139,7 @@ export default {
     if (config.list_urls !== undefined && !Array.isArray(config.list_urls)) {
       errors.push('adapter_config.list_urls muss ein Array sein');
     }
+    errors.push(...validateSitemapConfig(config));
     return { valid: errors.length === 0, errors };
   },
 
@@ -129,6 +148,21 @@ export default {
    * @returns {Promise<Array<{source_job_id: string, url: string|null, raw: object}>>}
    */
   async discoverJobs(ctx) {
+    // Sitemap-Pfad (adapter_config.sitemap oder career_url endet auf .xml):
+    // Detail-URLs aus der Sitemap statt aus der (ggf. leeren) Listenseite.
+    const sitemapUrls = await sitemapJobUrls(ctx);
+    if (sitemapUrls !== null) {
+      return sitemapUrls.map((loc) => ({
+        source_job_id: loc,
+        url: loc,
+        raw: { url: loc },
+        listedOnUrl: null,
+        // Ohne JobPosting auf der Detailseite gibt es nichts zu normalisieren –
+        // fetchJob wirft dann einen ParseError statt einen leeren Job zu bauen.
+        needsDetail: true,
+      }));
+    }
+
     const pages = listingPages(ctx.careerSource);
     const refs = [];
     const seen = new Set();
@@ -211,6 +245,13 @@ export default {
         });
         const postings = collectJobPostings(extractJsonLdObjects(response.body));
         const detail = postings.find((posting) => nullIfEmpty(posting.url) === ref.url) ?? postings[0];
+        if (!detail && ref.needsDetail) {
+          // Sitemap-Referenz ohne Listing-Rohdaten und ohne JobPosting: das ist
+          // z. B. die Start-/Kategorieseite mitten in der Sitemap. Kein Leer-Job
+          // bauen und keinen Fehler erzeugen – raw: null signalisiert der
+          // Pipeline den stillen Uebersprung (wie country-/language-Filter).
+          return { raw: null, http: null, listedOnUrl: ref.listedOnUrl ?? null };
+        }
         return {
           raw: detail ?? ref.raw,
           http: {
@@ -221,6 +262,12 @@ export default {
           listedOnUrl: ref.listedOnUrl ?? null,
         };
       }
+      if (ref.needsDetail) {
+        throw Object.assign(
+          new Error(`Detail-Seite antwortet mit status ${response.status}`),
+          { errorClass: 'HttpStatus' }
+        );
+      }
       ctx.errors.push({
         stage: 'fetch',
         error_class: 'HttpStatus',
@@ -228,6 +275,9 @@ export default {
         url: ref.url,
       });
     } catch (err) {
+      if (ref.needsDetail) {
+        throw err;
+      }
       ctx.errors.push({
         stage: 'fetch',
         error_class: err.errorClass ?? 'NetworkError',

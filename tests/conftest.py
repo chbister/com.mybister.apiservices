@@ -29,7 +29,9 @@ ALL_SERVICES = [
     "media",
     "resume",
     "crawler",
-    "imageconvert"
+    "imageconvert",
+    "html2pdf",
+    "audiosplit"
 ]
 
 

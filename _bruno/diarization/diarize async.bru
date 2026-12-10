@@ -4,10 +4,6 @@ meta {
   seq: 7
 }
 
-docs {
-  Async -> 202 + job_id (in jobIdDiar gespeichert), danach status/download.
-}
-
 post {
   url: {{baseUrlDiarization}}/v1/diarize
   body: multipartForm
@@ -15,7 +11,7 @@ post {
 }
 
 body:multipart-form {
-  file: @file(assets/sample-speech.wav)
+  file: @file(/Users/christianbister/Downloads/pressekonferenz.m4a) @contentType(audio/mp4)
   force_async: true
 }
 
@@ -41,4 +37,8 @@ tests {
 settings {
   encodeUrl: true
   timeout: 0
+}
+
+docs {
+  Async -> 202 + job_id (in jobIdDiar gespeichert), danach status/download.
 }

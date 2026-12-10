@@ -606,6 +606,151 @@ services:
     networks:
       - edge
 
+  # html2pdf – HTML -> PDF mit Playwright/Chromium (html2pdf-service):
+  #   POST /v1/convert   HTML-Text (roher Body oder {"html": "..."}) -> PDF-Stream
+  #   GET  /health       ohne API-Key (eigener Traefik-Router)
+  # Migration der Alt-Instanz 'html2pdf' (Orphan-Container auf b02, ohne
+  # Traefik/Registry/DNS/Monitoring; Consumer: n8n-Workflows, intern per
+  # http://html2pdf:3000/convert).
+  html2pdf:
+    image: ghcr.io/chbister/html2pdf:latest
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.html2pdf.rule=Host(`html2pdf.api.mybister.com`)"
+      - "traefik.http.routers.html2pdf.entrypoints=websecure"
+      - "traefik.http.routers.html2pdf.tls=true"
+      - "traefik.http.routers.html2pdf.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.html2pdf.middlewares=apikey-auth"
+      - "traefik.http.routers.html2pdf-health.rule=Host(`html2pdf.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.html2pdf-health.entrypoints=websecure"
+      - "traefik.http.routers.html2pdf-health.tls=true"
+      - "traefik.http.routers.html2pdf-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.html2pdf-health.priority=100"
+      - "traefik.http.routers.html2pdf-health.service=html2pdf"
+      - "traefik.http.services.html2pdf.loadbalancer.server.port=3000"
+    expose:
+      - "3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: "production"
+      HTML2PDF_MAX_BODY_BYTES: "${HTML2PDF_MAX_BODY_BYTES:-5242880}"
+      HTML2PDF_TIMEOUT_MS: "${HTML2PDF_TIMEOUT_MS:-30000}"
+      HTML2PDF_CONCURRENCY: "${HTML2PDF_CONCURRENCY:-2}"
+    restart: unless-stopped
+    profiles: [ "prod" ]
+    networks:
+      - edge
+
+  html2pdf-image-builder:
+    build:
+      context: ./html2pdf-service
+    image: ghcr.io/chbister/html2pdf:latest
+    profiles: [ "build" ]
+    entrypoint: ["echo", "Service html2pdf-image-builder is only for building the image"]
+    restart: "no"
+
+  html2pdf-dev:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.html2pdf-dev.rule=PathPrefix(`/html2pdf`)"
+      - "traefik.http.routers.html2pdf-dev.entrypoints=web"
+      - "traefik.http.routers.html2pdf-dev.middlewares=html2pdf-strip"
+      - "traefik.http.middlewares.html2pdf-strip.stripprefix.prefixes=/html2pdf"
+      - "traefik.http.services.html2pdf-dev.loadbalancer.server.port=3000"
+    build:
+      context: ./html2pdf-service
+    image: html2pdf:local
+    expose:
+      - "3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: "production"
+      HTML2PDF_MAX_BODY_BYTES: "${HTML2PDF_MAX_BODY_BYTES:-5242880}"
+      HTML2PDF_TIMEOUT_MS: "${HTML2PDF_TIMEOUT_MS:-30000}"
+      HTML2PDF_CONCURRENCY: "${HTML2PDF_CONCURRENCY:-2}"
+    restart: unless-stopped
+    profiles: [ "dev" ]
+    networks:
+      - edge
+
+  # audiosplit – Audio-Kapitel-Splitting mit ffmpeg (audiosplit-service):
+  #   POST /v1/split              multipart (file + chapters JSON) -> Chunks
+  #   GET  /v1/chunks/:id         JSON-Liste der Chunks
+  #   GET  /v1/chunks/:id/zip     alle Chunks als ZIP
+  #   GET  /v1/chunks/:id/:file   einzelner Chunk
+  #   GET  /health                ohne API-Key (eigener Traefik-Router)
+  # Migration der Alt-Instanz 'mybblinkist' (Orphan-Container auf b02); Consumer:
+  # blinkist-chrome-plugin (frueher mybapi.mybister.com/blinkist/*).
+  # Bewusst NICHT stateless: Chunks liegen im Volume audiosplit_data.
+  audiosplit:
+    image: ghcr.io/chbister/audiosplit:latest
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.audiosplit.rule=Host(`audiosplit.api.mybister.com`)"
+      - "traefik.http.routers.audiosplit.entrypoints=websecure"
+      - "traefik.http.routers.audiosplit.tls=true"
+      - "traefik.http.routers.audiosplit.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.audiosplit.middlewares=apikey-auth"
+      - "traefik.http.routers.audiosplit-health.rule=Host(`audiosplit.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.audiosplit-health.entrypoints=websecure"
+      - "traefik.http.routers.audiosplit-health.tls=true"
+      - "traefik.http.routers.audiosplit-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.audiosplit-health.priority=100"
+      - "traefik.http.routers.audiosplit-health.service=audiosplit"
+      - "traefik.http.services.audiosplit.loadbalancer.server.port=3000"
+    expose:
+      - "3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: "production"
+      AUDIOSPLIT_UPLOAD_DIR: "/data/uploads"
+      AUDIOSPLIT_MAX_UPLOAD_BYTES: "${AUDIOSPLIT_MAX_UPLOAD_BYTES:-536870912}"
+      AUDIOSPLIT_TTL_HOURS: "${AUDIOSPLIT_TTL_HOURS:-24}"
+    volumes:
+      - audiosplit_data:/data/uploads
+    restart: unless-stopped
+    profiles: [ "prod" ]
+    networks:
+      - edge
+
+  audiosplit-image-builder:
+    build:
+      context: ./audiosplit-service
+    image: ghcr.io/chbister/audiosplit:latest
+    profiles: [ "build" ]
+    entrypoint: ["echo", "Service audiosplit-image-builder is only for building the image"]
+    restart: "no"
+
+  audiosplit-dev:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.audiosplit-dev.rule=PathPrefix(`/audiosplit`)"
+      - "traefik.http.routers.audiosplit-dev.entrypoints=web"
+      - "traefik.http.routers.audiosplit-dev.middlewares=audiosplit-strip"
+      - "traefik.http.middlewares.audiosplit-strip.stripprefix.prefixes=/audiosplit"
+      - "traefik.http.services.audiosplit-dev.loadbalancer.server.port=3000"
+    build:
+      context: ./audiosplit-service
+    image: audiosplit:local
+    expose:
+      - "3000"
+    environment:
+      <<: *common-env
+      NODE_ENV: "production"
+      AUDIOSPLIT_UPLOAD_DIR: "/data/uploads"
+      AUDIOSPLIT_MAX_UPLOAD_BYTES: "${AUDIOSPLIT_MAX_UPLOAD_BYTES:-536870912}"
+      AUDIOSPLIT_TTL_HOURS: "${AUDIOSPLIT_TTL_HOURS:-24}"
+    volumes:
+      - audiosplit_data:/data/uploads
+    restart: unless-stopped
+    profiles: [ "dev" ]
+    networks:
+      - edge
+
   media:
     image: ghcr.io/chbister/media:latest
     labels:
@@ -960,6 +1105,78 @@ services:
       app:
         aliases:
           - sentiment-link
+
+  # ---------------------------------------------------------------------------
+  # llm – lokale Textgenerierung (Qwen2.5-Instruct auf CPU) fuer Antworttexte.
+  # Generisch: POST /v1/generate {prompt, system?, max_tokens?, temperature?}.
+  # ---------------------------------------------------------------------------
+  llm:
+    image: ghcr.io/chbister/llm:latest
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.llm.rule=Host(`llm.api.mybister.com`)"
+      - "traefik.http.routers.llm.entrypoints=websecure"
+      - "traefik.http.routers.llm.tls=true"
+      - "traefik.http.routers.llm.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.llm.middlewares=apikey-auth"
+      - "traefik.http.routers.llm-health.rule=Host(`llm.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.llm-health.entrypoints=websecure"
+      - "traefik.http.routers.llm-health.tls=true"
+      - "traefik.http.routers.llm-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.llm-health.priority=100"
+      - "traefik.http.routers.llm-health.service=llm"
+      - "traefik.http.services.llm.loadbalancer.server.port=8000"
+    expose:
+      - "8000"
+    environment:
+      <<: *common-env
+      LLM_MODEL_ID: "Qwen/Qwen2.5-1.5B-Instruct"
+    restart: unless-stopped
+    volumes:
+      - hf_cache:/root/.cache
+    profiles: [ "prod" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - llm-link
+
+  llm-image-builder:
+    build:
+      context: ./llm-service
+    image: ghcr.io/chbister/llm:latest
+    profiles: [ "build" ]
+    entrypoint: ["echo", "Service llm-image-builder is only for building the image"]
+    restart: "no"
+
+  llm-dev:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.llm-dev.rule=PathPrefix(`/llm`)"
+      - "traefik.http.routers.llm-dev.entrypoints=web"
+      - "traefik.http.routers.llm-dev.middlewares=llm-strip"
+      - "traefik.http.middlewares.llm-strip.stripprefix.prefixes=/llm"
+      - "traefik.http.services.llm-dev.loadbalancer.server.port=8000"
+    build:
+      context: ./llm-service
+    image: llm:local
+    expose:
+      - "8000"
+    environment:
+      <<: *common-env
+      LLM_MODEL_ID: "Qwen/Qwen2.5-1.5B-Instruct"
+      UVICORN_RELOAD: "1"
+    volumes:
+      - ./llm-service/app:/srv/app:rw
+      - hf_cache:/root/.cache
+    profiles: [ "dev" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - llm-link
 
   ner:
     image: ghcr.io/chbister/ner:latest
@@ -1919,6 +2136,117 @@ services:
         aliases:
           - ocrpdf-link
 
+  # ---------------------------------------------------------------------------
+  # browseric – interaktive Browser-Authentifizierung (Playwright + CDP-Stream)
+  # Prod: Host-Router mit TLS; NUR /comments hängt an apikey-auth (X-API-Key
+  # gegen API_KEY, analog zu allen anderen Services). /health ist frei.
+  # Die UI (/auth, /browser/*) hängt an Traefik-BasicAuth (BROWSERIC_UI_USERS,
+  # htpasswd in .env): Ohne Schutz könnte jeder die aktive Instagram-Session
+  # steuern/ersetzen (Stream = Bildschirm + Tastatur, auth/start, auth/session).
+  # Dev: pfadbasiertes Routing unter /browseric OHNE Auth (wie alle *-dev).
+  # ---------------------------------------------------------------------------
+  browseric:
+    image: ghcr.io/chbister/browseric:latest
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.browseric.rule=Host(`browseric.api.mybister.com`)"
+      - "traefik.http.routers.browseric.entrypoints=websecure"
+      - "traefik.http.routers.browseric.tls=true"
+      - "traefik.http.routers.browseric.tls.certresolver=letsencrypt"
+      # Niedrige Priorität – /comments (150) und /health (100) haben eigene Router.
+      - "traefik.http.routers.browseric.priority=10"
+      # Nur /comments-Endpunkte (GET + reply): ForwardAuth-Schutz wie bei den
+      # anderen Services. Genau die zwei Pfade, sonst nichts (Path-Prefix würde
+      # auch /commentsfoo mitschützen).
+      - "traefik.http.routers.browseric-comments.rule=Host(`browseric.api.mybister.com`) && Path(`/comments`, `/comments/reply`)"
+      - "traefik.http.routers.browseric-comments.entrypoints=websecure"
+      - "traefik.http.routers.browseric-comments.tls=true"
+      - "traefik.http.routers.browseric-comments.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.browseric-comments.priority=150"
+      - "traefik.http.routers.browseric-comments.middlewares=apikey-auth"
+      - "traefik.http.routers.browseric-comments.service=browseric"
+      # /health ohne Key (wie alle anderen Services: eigener Router, priority 100).
+      - "traefik.http.routers.browseric-health.rule=Host(`browseric.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.browseric-health.entrypoints=websecure"
+      - "traefik.http.routers.browseric-health.tls=true"
+      - "traefik.http.routers.browseric-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.browseric-health.priority=100"
+      - "traefik.http.routers.browseric-health.service=browseric"
+      # UI (/auth, /browser/*) mit BasicAuth (priority 120 – schlaegt den
+      # Haupt-Router (10); Pfade ueberschneiden sich weder mit /comments (150)
+      # noch /health (100)).
+      - "traefik.http.routers.browseric-ui.rule=Host(`browseric.api.mybister.com`) && PathPrefix(`/auth`, `/browser`)"
+      - "traefik.http.routers.browseric-ui.entrypoints=websecure"
+      - "traefik.http.routers.browseric-ui.tls=true"
+      - "traefik.http.routers.browseric-ui.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.browseric-ui.priority=120"
+      - "traefik.http.routers.browseric-ui.middlewares=browseric-basic-auth"
+      - "traefik.http.routers.browseric-ui.service=browseric"
+      - "traefik.http.middlewares.browseric-basic-auth.basicauth.users=${BROWSERIC_UI_USERS}"
+      - "traefik.http.services.browseric.loadbalancer.server.port=3000"
+    expose:
+      - "3000"
+    environment:
+      # Traefik erreicht den Container nur über 0.0.0.0 (Service-Default: 127.0.0.1).
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      SESSION_DIRECTORY: "/data/sessions"
+      BROWSER_HEADLESS: "true"
+      LOG_LEVEL: "info"
+      AUTH_TIMEOUT_SECONDS: "600"
+    volumes:
+      # Echte Instagram-Session übersteht Container-Neustarts (nie im Image).
+      - browseric-sessions:/data/sessions
+    restart: unless-stopped
+    profiles: [ "prod" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - browseric-link
+
+  browseric-image-builder:
+    build:
+      context: ./browseric-service
+    image: ghcr.io/chbister/browseric:latest
+    profiles: [ "build" ]
+    entrypoint: ["echo", "Service browseric-image-builder is only for building the image"]
+    restart: "no"
+
+  browseric-dev:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.browseric-dev.rule=PathPrefix(`/browseric`)"
+      - "traefik.http.routers.browseric-dev.entrypoints=web"
+      - "traefik.http.routers.browseric-dev.middlewares=browseric-strip"
+      - "traefik.http.middlewares.browseric-strip.stripprefix.prefixes=/browseric"
+      - "traefik.http.services.browseric-dev.loadbalancer.server.port=3000"
+    build:
+      context: ./browseric-service
+    image: browseric:local
+    expose:
+      - "3000"
+    # Quellen per tsx-watch neu laden; Session in eigener Volume (KEIN
+    # Bind-Mount auf ./data – Lockfile-Kollision mit dem lokalen Dev-Server).
+    command: ["npx", "tsx", "watch", "src/server.ts"]
+    volumes:
+      - ./browseric-service/src:/app/src:rw
+      - browseric-dev-sessions:/data/sessions
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3000"
+      SESSION_DIRECTORY: "/data/sessions"
+      BROWSER_HEADLESS: "true"
+      LOG_LEVEL: "info"
+      AUTH_TIMEOUT_SECONDS: "600"
+    profiles: [ "dev" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - browseric-link
 
   # ---------------------------------------------------------------------------
   # ics – ICS-Kalendergenerator (Node.js, ics-service):
@@ -1993,6 +2321,7 @@ services:
       app:
         aliases:
           - ics-link
+
 
   # crawler – Stellenanzeigen-Crawler (Node.js, crawler-service):
   #   POST /v1/crawl        CrawlTask annehmen (async, Callback an Management-App)
@@ -2093,8 +2422,11 @@ volumes:
   ocr_jobs:
   callback_data:
   ocrpdf-temp:
+  browseric-sessions:
+  browseric-dev-sessions:
   media_files:
   media_jobs:
+  audiosplit_data:
 networks:
   edge:
     external: true

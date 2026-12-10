@@ -1,0 +1,27 @@
+meta {
+  name: chunks zip
+  type: http
+  seq: 4
+}
+
+docs {
+  Alle Chunks als ZIP-Stream (fileIdAudiosplit kommt aus "split chapters").
+  Antwort ist BINAER - nur Statuscode pruefen.
+}
+
+get {
+  url: {{baseUrlAudiosplit}}/v1/chunks/{{fileIdAudiosplit}}/zip
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

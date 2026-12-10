@@ -8,7 +8,9 @@ import {
   jobLinksFromHtml,
   listingPages,
   detectByUrlAndHtml,
+  looksLikeCareerUrl,
 } from './common.js';
+import { sitemapJobUrls, validateSitemapConfig } from '../lib/sitemap.js';
 import {
   createUnifiedJob,
   htmlToText,
@@ -119,7 +121,7 @@ export default {
         evidence.push('Stellenlink im Markup gefunden (1)');
       }
     }
-    if (confidence === 0 && /\/(jobs?|stellen|karriere|career|position)(\/|$|\?)/i.test(String(url))) {
+    if (confidence === 0 && looksLikeCareerUrl(url)) {
       confidence = 0.3;
       evidence.push('URL-Muster: Karrierepfad ohne ATS-Signale');
     }
@@ -141,6 +143,7 @@ export default {
     if (config.list_urls !== undefined && !Array.isArray(config.list_urls)) {
       errors.push('adapter_config.list_urls muss ein Array sein');
     }
+    errors.push(...validateSitemapConfig(config));
     return { valid: errors.length === 0, errors };
   },
 
@@ -149,6 +152,18 @@ export default {
    * @returns {Promise<Array<{source_job_id: string, url: string, raw: object}>>}
    */
   async discoverJobs(ctx) {
+    // Sitemap-Pfad (adapter_config.sitemap oder career_url endet auf .xml):
+    // Detail-URLs aus der Sitemap, wenn die Listenseite leer/SPA ist.
+    const sitemapUrls = await sitemapJobUrls(ctx);
+    if (sitemapUrls !== null) {
+      return sitemapUrls.map((loc) => ({
+        source_job_id: loc,
+        url: loc,
+        raw: { linkText: null },
+        listedOnUrl: null,
+      }));
+    }
+
     const pages = listingPages(ctx.careerSource);
     const linkSelector = ctx.careerSource.adapter_config?.link_selector ?? null;
     const refs = [];

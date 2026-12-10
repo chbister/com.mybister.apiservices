@@ -4,16 +4,6 @@ meta {
   seq: 2
 }
 
-docs {
-  ATS-Erkennung fuer eine URL.
-  Default-URL ist loopback -> der SSRF-Guard antwortet 400, OHNE dass ein
-  Request abgesetzt wird (sichere Vorgabe).
-  Fuer eine echte Erkennung die Variable crawlerDetectUrl auf die Karriere-Seite
-  setzen (z. B. https://example.com/career); dann antwortet der Service 200
-  mit {ats_provider, adapter_type, confidence, evidence} und die 400-Assertions
-  unten greifen nicht mehr.
-}
-
 post {
   url: {{baseUrlCrawler}}/v1/detect
   body: json
@@ -31,7 +21,7 @@ body:json {
 }
 
 vars:pre-request {
-  crawlerDetectUrl: http://127.0.0.1/
+  crawlerDetectUrl: https://jobs.mercedes-benz.com/
 }
 
 tests {
@@ -48,4 +38,14 @@ tests {
 settings {
   encodeUrl: true
   timeout: 0
+}
+
+docs {
+  ATS-Erkennung fuer eine URL.
+  Default-URL ist loopback -> der SSRF-Guard antwortet 400, OHNE dass ein
+  Request abgesetzt wird (sichere Vorgabe).
+  Fuer eine echte Erkennung die Variable crawlerDetectUrl auf die Karriere-Seite
+  setzen (z. B. https://example.com/career); dann antwortet der Service 200
+  mit {ats_provider, adapter_type, confidence, evidence} und die 400-Assertions
+  unten greifen nicht mehr.
 }
