@@ -12,7 +12,9 @@ tool decides per distinct image:
 On top of that the *test scope* is derived, so that a change in one service
 does not run the whole E2E suite:
 
-* every dev service is started and health checked (as before),
+* every dev service is started and health checked (as before), except the
+  ones marked ``excluded`` in ``tools/service_registry.json`` (in development,
+  untested – they only consume memory on the CI runner),
 * the E2E tests of a service are only run when that service (or a global
   trigger) changed; ``E2E_SERVICES=*`` means "run everything",
 * docs-only changes (``*.md``, ``_bruno/``, ``_huggingface/``, ``docs/``)
@@ -141,6 +143,24 @@ def image_key(svc: dict, root: str) -> str:
     return f"image:{base_name(image)}" if image else "image:"
 
 
+def registry_excluded(root: str) -> set:
+    """IDs from the ``excluded`` list of ``tools/service_registry.json``.
+
+    These services are in development or not wired ("in Entwicklung"). They
+    are neither health checked nor covered by E2E tests, so the CI integration
+    run does not start them at all – ``llm-dev`` alone loads a multi-GB model
+    at startup and pushed the GitHub runner into OOM (Exit 137) when it was
+    started alongside the full dev set.
+    """
+    path = os.path.join(root, "tools", "service_registry.json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            registry = json.load(fh)
+    except (OSError, ValueError):
+        return set()
+    return {entry["id"] for entry in registry.get("excluded", []) if entry.get("id")}
+
+
 def plan(compose: dict, changed: list, event: str, root: str) -> dict:
     services = compose.get("services", {})
 
@@ -156,10 +176,20 @@ def plan(compose: dict, changed: list, event: str, root: str) -> dict:
     )
 
     # Every dev service is started and health checked; only the E2E tests
-    # are scoped (see the module docstring).
+    # are scoped (see the module docstring). Services marked ``excluded`` in
+    # tools/service_registry.json are not started at all (see
+    # registry_excluded): they are untested and only consume memory.
+    excluded = registry_excluded(root)
+
+    def is_started(name: str, svc: dict) -> bool:
+        if "dev" not in (svc.get("profiles") or []):
+            return False
+        base = name[:-len("-dev")] if name.endswith("-dev") else name
+        return base not in excluded
+
     dev_services = {
         name: svc for name, svc in services.items()
-        if "dev" in (svc.get("profiles") or [])
+        if is_started(name, svc)
     }
     start_services = sorted(dev_services) if not skip_tests else []
     routes_by_service = {n: routes_of(svc) for n, svc in dev_services.items()}
