@@ -310,8 +310,9 @@ Traefik/registry/DNS/monitoring).
 - **Config**: `HTML2PDF_MAX_BODY_BYTES` (default 5242880 = 5 MB), `HTML2PDF_TIMEOUT_MS`
   (default 30000), `HTML2PDF_CONCURRENCY` (default 2).
 - **Consumers**: n8n workflows "SVM Turnierteilnehmer und Zahlungen Workflow" and
-  "Webuntis RKRS Laslo Hausaufgaben" (both used `http://html2pdf:3000/convert` against the
-  old container – switch to the new host + `X-API-Key` before the old container is removed).
+  "Webuntis RKRS Laslo Hausaufgaben" (switched 2026-12-10 to
+  `https://html2pdf.api.mybister.com/v1/convert` + `X-API-Key`, credential
+  `myb-suite-api-key`).
 - **Tests**: E2E tests in `tests/test_services.py` (marker `service("html2pdf")`);
   Bruno collection `_bruno/html2pdf/`.
 
@@ -334,8 +335,9 @@ be fetched individually or as a zip. Migrated from the standalone container `myb
   (container `audiosplit-dev`, image `audiosplit:local`).
 - **Config**: `AUDIOSPLIT_UPLOAD_DIR` (default `/data/uploads`), `AUDIOSPLIT_MAX_UPLOAD_BYTES`
   (default 536870912 = 512 MB), `AUDIOSPLIT_TTL_HOURS` (default 24).
-- **Consumers**: `blinkist-chrome-plugin` (previously `https://mybapi.mybister.com/blinkist/*`
-  via an Nginx Proxy Manager – the plugin needs its URL switched to the new host).
+- **Consumers**: `blinkist-chrome-plugin` (switched 2026-12-10 to
+  `https://audiosplit.api.mybister.com/v1/*`, commit `d39061a`; the extension needs the
+  suite API key stored as `storedMybApiKey`).
 - **Tests**: E2E tests incl. a real split in `tests/test_services.py`
   (marker `service("audiosplit")`); Bruno collection `_bruno/audiosplit/`.
 
