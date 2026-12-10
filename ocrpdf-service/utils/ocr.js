@@ -90,22 +90,24 @@ export async function convertFirstPageToImage(pdfPath, outputPrefix) {
   logger.info("Extracting first page to PNG image...");
   const firstPageImagePrefix = `${outputPrefix}-firstpage`;
   await runCommand('pdftoppm', ['-f', '1', '-l', '1', '-png', pdfPath, firstPageImagePrefix]);
-  const candidates = [
-    `${firstPageImagePrefix}-1.png`,
-    `${firstPageImagePrefix}-01.png`
-  ];
 
-  for (const filePath of candidates) {
-    try {
-      await fs.access(filePath);
-      logger.info(`Image created at: ${filePath}`);
-      return filePath;
-    } catch {
-      // Datei existiert nicht → weiter prüfen
-    }
+  // pdftoppm padtet die Seitennummer auf die Stellenzahl der Gesamtseitenzahl
+  // des Dokuments (-1.png, -01.png ab 10 Seiten, -001.png ab 100 Seiten …).
+  // Deshalb per readdir nach dem Prefix suchen statt feste Namen pruefen –
+  // sonst schlagen Dokumente mit >= 100 Seiten hier fehl.
+  const dir = path.dirname(firstPageImagePrefix);
+  const base = path.basename(firstPageImagePrefix);
+  const candidates = (await fs.readdir(dir))
+    .filter((name) => name.startsWith(`${base}-`) && name.endsWith('.png'))
+    .sort()
+    .map((name) => path.join(dir, name));
+
+  if (candidates.length === 0) {
+    throw new Error("First page image was not created");
   }
 
-  throw new Error("First page image was not created");
+  logger.info(`Image created at: ${candidates[0]}`);
+  return candidates[0];
 }
 
 export async function extractFirstPageAsPDF(inputPath, outputPath) {

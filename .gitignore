@@ -4,3 +4,5 @@ __pycache__
 .output.txt
 ocrpdf-uploads/
 node_modules/
+# Manuelle OCR-Laeufe: behaltene {id}-optimized.pdf duerfen nicht ins Repo
+ocrpdf-service/local-temp/
