@@ -44,6 +44,16 @@ app.use(express.json());
 
 const TEMP_MAX_AGE_MS = Number(process.env.TEMP_MAX_AGE_HOURS ?? 24) * 60 * 60 * 1000;
 const CALLBACK_TIMEOUT_MS = Number(process.env.CALLBACK_TIMEOUT_MS ?? 30000);
+// Ergebnis-Artefakt pro Anfrage behalten: Formularfeld oder Query-Parameter
+// (`-F keepOptimized=true` bzw. `?keepOptimized=1`) laesst die
+// {id}-optimized.pdf nach dem Job im Temp-Verzeichnis liegen (z.B. fuer
+// manuelle Optimierungs-Laeufe ohne callbackUrl). Standard: alle
+// Job-Dateien werden im finally geloescht – ausgelieferte Kopien im
+// Callback bleiben davon unberuehrt. Der stale-Sweep (TEMP_MAX_AGE_HOURS)
+// raeumt auch behaltene Dateien spaeter wieder auf.
+function isTruthyFlag(value) {
+  return ['1', 'true', 'yes'].includes(String(value ?? '').toLowerCase());
+}
 // Callback-Auth gegen n8n-Webhooks mit Header Auth (X-API-Key). Ohne Wert
 // werden die Callbacks unauthentifiziert verschickt (und von n8n mit 403
 // abgewiesen, wenn der Webhook Auth verlangt).
@@ -167,15 +177,23 @@ async function removeFilesQuietly(files) {
 
 // Löscht alle Artefakte eines Jobs (alle Dateien mit id-Prefix) plus Extra-Dateien
 // (z.B. der Multer-Upload, dessen Name nicht mit der Job-ID beginnt).
-async function cleanupJobFiles(jobId, extraFiles = []) {
+// preserveFiles: absolute Pfade, die trotz id-Prefix erhalten bleiben
+// (z.B. die {id}-optimized.pdf beim keepOptimized-Parameter).
+async function cleanupJobFiles(jobId, extraFiles = [], preserveFiles = []) {
   try {
+    const preserve = new Set((preserveFiles || []).filter(Boolean));
     const entries = await fs.readdir(TEMP_DIR);
     const jobFiles = entries
       .filter((name) => name.startsWith(jobId))
-      .map((name) => path.join(TEMP_DIR, name));
+      .map((name) => path.join(TEMP_DIR, name))
+      .filter((full) => !preserve.has(full));
     const files = [...jobFiles, ...extraFiles.filter(Boolean)];
     if (files.length === 0) return;
-    logger.info(`Cleaning up ${files.length} temp file(s) for job ${jobId}...`);
+    const kept = preserve.size;
+    logger.info(
+      `Cleaning up ${files.length} temp file(s) for job ${jobId}`
+        + (kept ? ` (keeping ${kept} preserved file(s))` : '') + '...',
+    );
     await removeFilesQuietly(files);
   } catch (err) {
     logger.warn(`Job cleanup failed for ${jobId}: ${err.message}`);
@@ -227,6 +245,9 @@ app.post('/ocr', upload.single('file'), async (req, res) => {
     return res.status(400).json({ error: 'No file uploaded' });
   }
   const callbackUrl = req.body.callbackUrl;
+  // Pro Anfrage steuerbar: -F keepOptimized=true oder ?keepOptimized=1
+  const keepOptimized =
+    isTruthyFlag(req.body?.keepOptimized) || isTruthyFlag(req.query?.keepOptimized);
   const id = uuidv4();
   const originalName = repairFilename(req.file.originalname);
   const tempDir = TEMP_DIR;
@@ -244,12 +265,15 @@ app.post('/ocr', upload.single('file'), async (req, res) => {
     logger.warn(`Invalid callbackUrl ignored: ${callbackUrl}`);
   }
 
+  // Vor dem try deklariert, damit der finally-Cleanup die preserve-Liste
+  // (keepOptimized-Parameter) kennt, auch wenn vorher ein Fehler auftrat.
+  let optimizedPath = null;
   try {
     const correctedPdf = await rotatePDFIfNeeded(originalPath, rotatedPdfPath);
     const imagePath = await convertFirstPageToImage(correctedPdf, imagePrefix);
     //const ocrResult = await runFullPDFOCR(correctedPdf, path.join(tempDir, id));
     const ocrResult = await smartPDFProcess(correctedPdf, path.join(tempDir, id));
-    const optimizedPath = path.join(tempDir, `${id}-optimized.pdf`);
+    optimizedPath = path.join(tempDir, `${id}-optimized.pdf`);
     await optimizePDF(ocrResult.pdf, optimizedPath);
     const firstPagePdfPath = path.join(tempDir, `${id}-page1.pdf`);
     await extractFirstPageAsPDF(optimizedPath, firstPagePdfPath);
@@ -296,7 +320,14 @@ app.post('/ocr', upload.single('file'), async (req, res) => {
       }
     }
   } finally {
-    await cleanupJobFiles(id, [originalPath]);
+    // keepOptimized-Parameter: {id}-optimized.pdf im Temp belassen
+    // (manuelle Laeufe ohne Callback); alle anderen Job-Dateien werden
+    // wie bisher geloescht.
+    await cleanupJobFiles(
+      id,
+      [originalPath],
+      keepOptimized && optimizedPath ? [optimizedPath] : [],
+    );
   }
 });
 
