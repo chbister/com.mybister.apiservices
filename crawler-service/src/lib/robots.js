@@ -104,6 +104,33 @@ export function parseRobotsTxt(text) {
 }
 
 /**
+ * Extrahiert "Sitemap:"-Hinweise aus robots.txt (Server-seitiger
+ * Discovery-Hinweis, z. B. https://jobs.mercedes-benz.com/sitemap.xml).
+ *
+ * @param {string} text
+ * @returns {string[]} absolute Sitemap-URLs (Reihenfolge wie in robots.txt)
+ */
+export function parseSitemapHints(text) {
+  const hints = [];
+  for (const rawLine of String(text ?? '').split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, '').trim();
+    if (line === '') {
+      continue;
+    }
+    const separator = line.indexOf(':');
+    if (separator === -1) {
+      continue;
+    }
+    const field = line.slice(0, separator).trim().toLowerCase();
+    const value = line.slice(separator + 1).trim();
+    if (field === 'sitemap' && value !== '') {
+      hints.push(value);
+    }
+  }
+  return hints;
+}
+
+/**
  * Prueft einen Pfad gegen die geparsten Gruppen.
  *
  * @param {Array<{agents: string[], rules: Array<{allow: boolean, pattern: string}>}>} groups
@@ -147,26 +174,31 @@ export function isPathAllowed(groups, path, userAgent) {
  * @param {() => number} [options.now]
  */
 export function createRobotsChecker({ client, logger, userAgent = 'CareerGraphCrawler/1.0', now = () => Date.now() }) {
-  /** @type {Map<string, {groups: Array, fetchedAt: number}>} */
+  /** @type {Map<string, {groups: Array, sitemaps: string[], fetchedAt: number}>} */
   const cache = new Map();
 
   /**
+   * Ruft robots.txt fuer den Host ab (Cache, Default TTL 1 h).
+   *
    * @param {URL} url
-   * @returns {Promise<Array>} Regeln fuer den Host (leer = alles erlaubt).
+   * @returns {Promise<{groups: Array, sitemaps: string[]}>} Regeln und
+   *   "Sitemap:"-Hinweise fuer den Host (leer = alles erlaubt, keine Sitemap).
    */
   async function rulesFor(url) {
     const origin = url.origin;
     const cached = cache.get(origin);
     if (cached && now() - cached.fetchedAt < CACHE_TTL_MS) {
-      return cached.groups;
+      return { groups: cached.groups, sitemaps: cached.sitemaps };
     }
 
     let groups = [];
+    let sitemaps = [];
     const robotsUrl = `${origin}/robots.txt`;
     try {
       const response = await client.get(robotsUrl);
       if (response.status === 200 && response.body) {
         groups = parseRobotsTxt(response.body);
+        sitemaps = parseSitemapHints(response.body);
       }
     } catch (err) {
       if (err instanceof SsrfError || err.errorClass === 'SsrfBlocked') {
@@ -178,8 +210,8 @@ export function createRobotsChecker({ client, logger, userAgent = 'CareerGraphCr
         error: String(err.message ?? err),
       });
     }
-    cache.set(origin, { groups, fetchedAt: now() });
-    return groups;
+    cache.set(origin, { groups, sitemaps, fetchedAt: now() });
+    return { groups, sitemaps };
   }
 
   return {
@@ -194,13 +226,33 @@ export function createRobotsChecker({ client, logger, userAgent = 'CareerGraphCr
       if (isBlockedHostname(url.hostname)) {
         return false;
       }
-      const groups = await rulesFor(url);
+      const { groups } = await rulesFor(url);
       const path = `${url.pathname}${url.search}`;
       const { allowed, matched } = isPathAllowed(groups, path, userAgent);
       if (!allowed) {
         logger?.info?.('robots.txt verbietet den Zugriff', { url: url.toString(), rule: matched });
       }
       return allowed;
+    },
+    /**
+     * "Sitemap:"-Hinweise des Hosts (leer, wenn robots.txt keine nennt,
+     * nicht abrufbar ist oder der Host blockiert ist). Dient der
+     * Sitemap-Discovery in den Adaptern und als Detect-Signal.
+     *
+     * @param {string} rawUrl beliebige URL des Hosts
+     * @returns {Promise<string[]>}
+     */
+    async getSitemaps(rawUrl) {
+      try {
+        const url = rawUrl instanceof URL ? rawUrl : new URL(String(rawUrl));
+        if (isBlockedHostname(url.hostname)) {
+          return [];
+        }
+        const { sitemaps } = await rulesFor(url);
+        return [...sitemaps];
+      } catch {
+        return [];
+      }
     },
     /** Leert den Cache (fuer Tests). */
     clearCache() {

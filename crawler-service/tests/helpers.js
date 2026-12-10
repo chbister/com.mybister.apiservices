@@ -154,6 +154,7 @@ export function makeAdapterCtx({
   artifacts = null,
   errors = [],
   logger = createTestLogger().logger,
+  robots = null,
   loadPlaywright = undefined,
 } = {}) {
   return {
@@ -162,7 +163,7 @@ export function makeAdapterCtx({
     artifacts: artifacts ?? { enabled: false, add: async () => null },
     errors,
     logger,
-    robots: { isAllowed: async () => true },
+    robots: robots ?? { isAllowed: async () => true },
     ratelimit: null,
     now: () => new Date('2026-11-30T12:00:00.000Z'),
     ...(loadPlaywright !== undefined ? { loadPlaywright } : {}),

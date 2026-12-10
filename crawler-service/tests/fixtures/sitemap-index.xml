@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="/__sitemap__/style.xsl"?>
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <sitemap>
+        <loc>https://jobs.example.com/de-sitemap.xml</loc>
+    </sitemap>
+    <sitemap>
+        <loc>https://jobs.example.com/en-sitemap.xml</loc>
+    </sitemap>
+</sitemapindex>
+<!-- XML Sitemap Index (anonymisierte Testfixture) -->

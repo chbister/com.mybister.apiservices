@@ -142,6 +142,35 @@ const DEFAULT_JOB_KEYWORDS = [
   'offre',
 ];
 
+/** Keywords, die als ganzer Hostname-Label Karriere-URL signalisieren. */
+const CAREER_HOST_LABELS = ['job', 'jobs', 'stellen', 'karriere', 'career', 'position'];
+
+/**
+ * Erkennt Karriere-URLs auch dann, wenn das Keyword ein Hostname-Label ist
+ * (https://jobs.mercedes-benz.com/ -> "jobs" vor dem Punkt) statt ein
+ * Pfadsegment (/karriere/...). Frueher wurde nur der Pfad geprueft – reine
+ * SPA-Startseiten auf Karriere-Subdomains fielen dadurch durch.
+ *
+ * @param {unknown} rawUrl
+ * @returns {boolean}
+ */
+export function looksLikeCareerUrl(rawUrl) {
+  const text = String(rawUrl ?? '');
+  let pathname = text;
+  let labels = [];
+  try {
+    const url = new URL(text);
+    pathname = `${url.pathname}${url.search}`;
+    labels = url.hostname.toLowerCase().split('.');
+  } catch {
+    // Keine absolute URL – nur am Pfad pruefen (Verhalten wie bisher).
+  }
+  if (/(^|\/)(jobs?|stellen|karriere|career|position)(\/|$|\?|#)/i.test(pathname)) {
+    return true;
+  }
+  return labels.some((label) => CAREER_HOST_LABELS.includes(label));
+}
+
 /**
  * Findet Stellenlinks auf einer Uebersichtsseite per Heuristik:
  * a[href] mit Job-Keyword im Pfad/Query oder im Linktext. Optionaler

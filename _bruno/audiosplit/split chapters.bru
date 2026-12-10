@@ -1,0 +1,45 @@
+meta {
+  name: split chapters
+  type: http
+  seq: 2
+}
+
+docs {
+  multipart "file" + "chapters" (JSON-String: [{startTime, duration, filename}]).
+  Antwort: {fileId, files:[{fileName, url}]} - die fileId landet in
+  fileIdAudiosplit und wird von den nachfolgenden Requests benutzt.
+}
+
+post {
+  url: {{baseUrlAudiosplit}}/v1/split
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(assets/split_test.mp3)
+  chapters: [{"startTime":0,"duration":1.5,"filename":"split_test-chapter-01.mp3"},{"startTime":1.5,"duration":1.5,"filename":"split_test-chapter-02.mp3"}]
+}
+
+script:post-response {
+  const body = res.getBody();
+  if (body && body.fileId) {
+    bru.setEnvVar("fileIdAudiosplit", body.fileId);
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt fileId und Chunks", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("fileId");
+    expect(body.files).to.have.lengthOf(2);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1,0 +1,40 @@
+meta {
+  name: convert json
+  type: http
+  seq: 3
+}
+
+docs {
+  Variante mit JSON-Body {"html": "..."} - inhaltlich identisch zum rohen
+  Textbody.
+}
+
+post {
+  url: {{baseUrlHtml2pdf}}/v1/convert
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "html": "<html><body><h1>Bruno JSON-Variante</h1></body></html>"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort ist ein PDF", function() {
+    expect(res.getResponseData().headers["content-type"]).to.include("application/pdf");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

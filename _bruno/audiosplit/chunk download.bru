@@ -1,0 +1,30 @@
+meta {
+  name: chunk download
+  type: http
+  seq: 5
+}
+
+docs {
+  Einzelner Chunk als Download (fileIdAudiosplit kommt aus "split chapters").
+  Antwort ist BINAER (audio/mpeg).
+}
+
+get {
+  url: {{baseUrlAudiosplit}}/v1/chunks/{{fileIdAudiosplit}}/split_test-chapter-01.mp3
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort ist Audio", function() {
+    expect(res.getResponseData().headers["content-type"]).to.include("audio/mpeg");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

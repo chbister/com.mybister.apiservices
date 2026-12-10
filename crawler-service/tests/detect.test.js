@@ -78,6 +78,51 @@ describe('detectAdapter', () => {
     expect(result.adapter_type).toBe('generic_playwright');
   });
 
+  it('erkennt Nuxt-SPA-Shells (__nuxt) als Playwright-Kandidaten', async () => {
+    const result = await detect('https://acme.example/karriere', fixture('nuxt-shell.html'));
+    expect(result.adapter_type).toBe('generic_playwright');
+    expect(result.confidence).toBe(0.35);
+    expect(result.evidence.join(' ')).toContain('JS-App');
+  });
+
+  it('erkennt Karriere-URLs, deren Keyword ein Hostname-Label ist', async () => {
+    // https://jobs.example.com/: "jobs" steht vor dem Punkt – der alte
+    // Pfad-Regex (/jobs/ o. a.) traf nicht, Confidence war 0.
+    const result = await detect('https://jobs.example.com/', '<p>Willkommen bei Acme.</p>');
+    expect(result.adapter_type).not.toBeNull();
+    expect(result.confidence).toBeGreaterThanOrEqual(0.3);
+    expect(result.evidence.join(' ')).toContain('Karrierepfad');
+  });
+
+  it('bevorzugt generic_jsonld bei robots-Sitemap-Hinweis (Mercedes-Fall)', async () => {
+    // SPA-Shell ohne JSON-LD, aber robots.txt nennt eine Sitemap:
+    // jsonld 0.4 schlaegt playwright 0.35 – der richtige Adapter fuer
+    // SSR-Detailseiten, die ueber die Sitemap discoverbar sind.
+    const robots = {
+      isAllowed: async () => true,
+      getSitemaps: async () => ['https://jobs.example.com/sitemap.xml'],
+    };
+    const http = stubHttpClient({
+      'https://jobs.example.com/': { status: 200, body: fixture('nuxt-shell.html') },
+    });
+    const result = await detectAdapter(makeAdapterCtx({ http, robots }), 'https://jobs.example.com/');
+    expect(result.adapter_type).toBe('generic_jsonld');
+    expect(result.confidence).toBe(0.4);
+    expect(result.evidence.join(' ')).toContain('Sitemap');
+  });
+
+  it('laesst ohne Sitemap-Hinweis den Playwright-Kandidaten gewinnen', async () => {
+    // Gleiche Shell, aber robots.txt ohne Sitemap: jsonld faellt auf den
+    // URL-Fallback 0.3, playwright (0.35) bleibt die beste Confidence.
+    const robots = { isAllowed: async () => true, getSitemaps: async () => [] };
+    const http = stubHttpClient({
+      'https://jobs.example.com/': { status: 200, body: fixture('nuxt-shell.html') },
+    });
+    const result = await detectAdapter(makeAdapterCtx({ http, robots }), 'https://jobs.example.com/');
+    expect(result.adapter_type).toBe('generic_playwright');
+    expect(result.confidence).toBe(0.35);
+  });
+
   it('gibt die Redirect-Kette zurueck', async () => {
     const chain = ['https://93.184.216.34/karriere', 'https://boards.greenhouse.io/vaulttec'];
     const result = await detectAdapter(

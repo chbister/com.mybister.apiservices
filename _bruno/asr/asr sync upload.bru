@@ -4,14 +4,8 @@ meta {
   seq: 2
 }
 
-docs {
-  Synchroner Transkriptions-Upload mit kurzer Datei -> 200 {text, language, segments[], metadata{}}.
-  Deaktivierter Parameter file_url: remote-Datei stattdessen hochladen lassen
-  (achtung: file_url loest IMMER async aus, also 202 + job_id).
-}
-
 post {
-  url: {{baseUrlAsrTiny}}/v1/asr
+  url: {{baseUrlAsrLarge}}/v1/asr
   body: multipartForm
   auth: inherit
 }
@@ -22,7 +16,7 @@ body:multipart-form {
   ~timestamps: true
   ~vad_filter: true
   ~force_async: false
-  ~file_url: https://example.com/audio.wav
+  ~file_url: https://www.igmetall.de/presse/pressemitteilungen/2026/pressekonferenz-4-tarifverhandlung-me
 }
 
 tests {
@@ -41,4 +35,10 @@ tests {
 settings {
   encodeUrl: true
   timeout: 0
+}
+
+docs {
+  Synchroner Transkriptions-Upload mit kurzer Datei -> 200 {text, language, segments[], metadata{}}.
+  Deaktivierter Parameter file_url: remote-Datei stattdessen hochladen lassen
+  (achtung: file_url loest IMMER async aus, also 202 + job_id).
 }

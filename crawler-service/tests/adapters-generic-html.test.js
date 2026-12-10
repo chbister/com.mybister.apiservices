@@ -70,6 +70,55 @@ describe('generic_html.discoverJobs', () => {
   });
 });
 
+describe('generic_html.discoverJobs ueber Sitemap', () => {
+  const SITEMAP_SOURCE = {
+    career_url: 'https://jobs.example.com/de',
+    adapter_type: 'generic_html',
+    adapter_config: { sitemap: true, max_jobs: 2 },
+  };
+
+  it('liefert Detail-URLs aus der Sitemap als Listing-unabhaengige Refs', async () => {
+    const http = stubHttpClient({
+      'https://jobs.example.com/sitemap.xml': { status: 200, body: fixture('sitemap-index.xml') },
+      'https://jobs.example.com/de-sitemap.xml': { status: 200, body: fixture('sitemap-de.xml') },
+      'https://jobs.example.com/en-sitemap.xml': { status: 200, body: '<urlset></urlset>' },
+    });
+    const ctx = makeAdapterCtx({ careerSource: SITEMAP_SOURCE, http });
+    const refs = await genericHtml.discoverJobs(ctx);
+    expect(refs.map((ref) => ref.url)).toEqual([
+      'https://jobs.example.com/de/alpha-role-1001-ex0001',
+      'https://jobs.example.com/de/beta-role-1002-ex0002',
+    ]);
+    expect(refs[0]).toMatchObject({
+      source_job_id: 'https://jobs.example.com/de/alpha-role-1001-ex0001',
+      listedOnUrl: null,
+    });
+    // Startseite wird nicht als Job mitgefuehrt.
+    expect(refs.map((ref) => ref.url)).not.toContain('https://jobs.example.com/de');
+  });
+
+  it('laeuft ohne sitemap-Konfiguration weiter ueber listingPages', async () => {
+    const start = 'https://acme.example/karriere';
+    const http = stubHttpClient({ [start]: { status: 200, body: fixture('html-listing.html') } });
+    const ctx = makeAdapterCtx({
+      careerSource: { career_url: start, adapter_type: 'generic_html' },
+      http,
+    });
+    const refs = await genericHtml.discoverJobs(ctx);
+    expect(http.calls.map((call) => call.url)).toEqual([start]);
+    expect(refs.length).toBeGreaterThan(0);
+  });
+
+  it('validiert die Sitemap-spezifische adapter_config', () => {
+    expect(genericHtml.validateConfiguration({ sitemap: '/sitemap.xml', sitemap_url_pattern: '/jobs/' })).toEqual({
+      valid: true,
+      errors: [],
+    });
+    expect(genericHtml.validateConfiguration({ sitemap_url_pattern: '(' })).toMatchObject({ valid: false });
+    expect(genericHtml.validateConfiguration({ seen_urls: 'nope' })).toMatchObject({ valid: false });
+  });
+});
+
 describe('generic_html.normalizeJob', () => {
   const meta = {
     crawledAt: '2026-11-30T12:00:00.000Z',

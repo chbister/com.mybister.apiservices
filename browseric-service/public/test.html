@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <title>browseric – Interaktionstest</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f6fa;
+      color: #1a1d23;
+      padding: 24px;
+    }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    p.sub { margin: 0 0 20px; color: #667085; font-size: 13px; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: #fff;
+      border: 1px solid #e4e7ec;
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .card h2 { font-size: 14px; margin: 0 0 12px; text-transform: uppercase; letter-spacing: 0.5px; color: #667085; }
+    label { display: block; font-size: 12px; color: #667085; margin: 10px 0 4px; }
+    input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 9px 10px;
+      border: 1px solid #d0d5dd;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    input:focus { outline: 2px solid #4f8cff; border-color: transparent; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+    button {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 6px;
+      background: #4f8cff;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.secondary { background: #e4e7ec; color: #1a1d23; }
+    button:active { transform: translateY(1px); }
+    #click-log {
+      min-height: 40px;
+      font-size: 13px;
+      color: #475467;
+      margin-top: 10px;
+    }
+    .check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+    .scrollbox {
+      height: 180px;
+      overflow-y: auto;
+      border: 1px solid #d0d5dd;
+      border-radius: 6px;
+      padding: 8px;
+      background: #fafbfc;
+    }
+    .scrollbox div { padding: 6px 4px; border-bottom: 1px solid #f0f1f3; font-size: 13px; }
+    #key-log {
+      height: 220px;
+      overflow-y: auto;
+      background: #101319;
+      color: #7ee787;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 12px;
+      padding: 10px;
+      border-radius: 6px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    #counter { font-size: 28px; font-weight: 700; color: #4f8cff; }
+    #text-out {
+      margin-top: 10px;
+      padding: 10px;
+      background: #f0f4ff;
+      border-radius: 6px;
+      font-size: 14px;
+      min-height: 40px;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <h1>browseric Interaktionstest</h1>
+  <p class="sub">
+    Lokale Testseite zur Validierung von Maus, Tastatur, Scrollen und
+    Clipboard-Eingabe – unabhängig von Instagram.
+  </p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Eingabefelder</h2>
+      <label for="inp-text">Textfeld (inkl. Umlaute: äöüÄÖÜß)</label>
+      <input type="text" id="inp-text" placeholder="Hier tippen…" />
+      <label for="inp-pass">Passwortfeld (niemals echte Zugangsdaten!)</label>
+      <input type="password" id="inp-pass" placeholder="…" />
+      <div class="row">
+        <button id="btn-send">Absenden</button>
+        <button id="btn-clear" class="secondary">Leeren</button>
+      </div>
+      <div id="text-out">Ausgabe: –</div>
+    </div>
+
+    <div class="card">
+      <h2>Buttons &amp; Zähler</h2>
+      <div id="counter">0</div>
+      <div class="row">
+        <button id="btn-inc">Zähler +1</button>
+        <button id="btn-dbl" class="secondary">Doppelklick-Test</button>
+      </div>
+      <div id="click-log">Klick-Log: –</div>
+      <div class="check">
+        <input type="checkbox" id="chk-1" />
+        <label for="chk-1" style="margin:0">Checkbox A</label>
+      </div>
+      <div class="check">
+        <input type="checkbox" id="chk-2" />
+        <label for="chk-2" style="margin:0">Checkbox B</label>
+      </div>
+      <div class="row">
+        <label for="sel-choice" style="margin:0">Auswahl:</label>
+        <select id="sel-choice">
+          <option>Eins</option>
+          <option>Zwei</option>
+          <option>Drei</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Scrollbereich</h2>
+      <div class="scrollbox" id="scrollbox"></div>
+      <div class="row">
+        <button id="btn-top" class="secondary">Nach oben</button>
+        <span id="scroll-pos" style="font-size:13px;color:#667085">scrollTop: 0</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Tastaturereignisse</h2>
+      <div id="key-log">Warte auf Eingaben …</div>
+      <div class="row">
+        <button id="btn-keyclear" class="secondary">Log leeren</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Scrollbox füllen
+    const box = document.getElementById('scrollbox');
+    for (let i = 1; i <= 60; i++) {
+      const row = document.createElement('div');
+      row.textContent = `Zeile ${i} – Scroll- und Mausrad-Test`;
+      box.appendChild(row);
+    }
+    box.addEventListener('scroll', () => {
+      document.getElementById('scroll-pos').textContent = `scrollTop: ${Math.round(box.scrollTop)}`;
+    });
+
+    // Zähler
+    let count = 0;
+    const counterEl = document.getElementById('counter');
+    const clickLog = document.getElementById('click-log');
+    document.getElementById('btn-inc').addEventListener('click', () => {
+      count += 1;
+      counterEl.textContent = String(count);
+      clickLog.textContent = `Klick-Log: btn-inc gedrückt (Stand ${count})`;
+    });
+
+    let dblClicks = 0;
+    document.getElementById('btn-dbl').addEventListener('dblclick', () => {
+      dblClicks += 1;
+      clickLog.textContent = `Klick-Log: Doppelklick erkannt (${dblClicks}×)`;
+    });
+
+    // Formular
+    document.getElementById('btn-send').addEventListener('click', () => {
+      const v = document.getElementById('inp-text').value;
+      document.getElementById('text-out').textContent =
+        `Ausgabe: "${v}" (Länge ${v.length})`;
+    });
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      document.getElementById('inp-text').value = '';
+      document.getElementById('inp-pass').value = '';
+      document.getElementById('text-out').textContent = 'Ausgabe: –';
+    });
+
+    // Enter im Textfeld
+    document.getElementById('inp-text').addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        document.getElementById('btn-send').click();
+      }
+    });
+
+    // Tastatur-Log (zeigt, welche Events die Seite empfängt)
+    const keyLog = document.getElementById('key-log');
+    let keyLines = [];
+    function logKey(prefix, ev) {
+      const parts = [
+        `${prefix}`,
+        `key="${ev.key}"`,
+        `code=${ev.code}`,
+        `keyCode=${ev.keyCode}`,
+        ev.ctrlKey ? 'Ctrl' : '',
+        ev.metaKey ? 'Meta' : '',
+        ev.altKey ? 'Alt' : '',
+        ev.shiftKey ? 'Shift' : '',
+      ].filter(Boolean);
+      keyLines.push(parts.join(' '));
+      if (keyLines.length > 40) keyLines.shift();
+      keyLog.textContent = keyLines.join('\n');
+      keyLog.scrollTop = keyLog.scrollHeight;
+    }
+    document.addEventListener('keydown', (ev) => logKey('down ', ev));
+    document.addEventListener('keyup', (ev) => logKey('up   ', ev));
+
+    document.getElementById('btn-keyclear').addEventListener('click', () => {
+      keyLines = [];
+      keyLog.textContent = 'Warte auf Eingaben …';
+    });
+  </script>
+</body>
+</html>

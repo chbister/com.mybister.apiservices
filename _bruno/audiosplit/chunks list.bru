@@ -1,0 +1,29 @@
+meta {
+  name: chunks list
+  type: http
+  seq: 3
+}
+
+docs {
+  JSON-Liste der Chunks einer fileId (fileIdAudiosplit kommt aus "split chapters").
+}
+
+get {
+  url: {{baseUrlAudiosplit}}/v1/chunks/{{fileIdAudiosplit}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Liste enthaelt zwei Chunks", function() {
+    expect(res.getBody().files).to.have.lengthOf(2);
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

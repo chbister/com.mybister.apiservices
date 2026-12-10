@@ -4,38 +4,91 @@
   "title": "CrawlResult",
   "description": "Ergebnis eines Crawl-Tasks, vom crawler-service per POST an die signierte callback_url geliefert.",
   "type": "object",
-  "required": ["task_id", "status", "started_at", "finished_at", "jobs", "errors"],
+  "required": [
+    "task_id",
+    "status",
+    "started_at",
+    "finished_at",
+    "jobs",
+    "errors"
+  ],
   "additionalProperties": false,
   "properties": {
-    "task_id": { "type": "string" },
+    "task_id": {
+      "type": "string"
+    },
     "status": {
       "type": "string",
-      "enum": ["succeeded", "partial", "failed"],
+      "enum": [
+        "succeeded",
+        "partial",
+        "failed"
+      ],
       "description": "succeeded = vollstaendig; partial = unvollstaendig (z. B. Pagination abgebrochen) — darf KEINE Entfernung ableiten; failed = kein verwertbares Ergebnis."
     },
-    "started_at": { "type": "string" },
-    "finished_at": { "type": "string" },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
     "jobs": {
       "type": "array",
-      "items": { "$ref": "unified-job.v1.schema.json" }
+      "items": {
+        "$ref": "unified-job.v1.schema.json"
+      }
     },
     "artifacts": {
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["artifact_type", "storage_key", "sha256", "file_size", "mime_type"],
+        "required": [
+          "artifact_type",
+          "storage_key",
+          "sha256",
+          "file_size",
+          "mime_type"
+        ],
         "properties": {
           "artifact_type": {
             "type": "string",
-            "enum": ["html", "api_response", "text", "normalized_text", "json", "screenshot", "pdf"]
+            "enum": [
+              "html",
+              "api_response",
+              "text",
+              "normalized_text",
+              "json",
+              "screenshot",
+              "pdf"
+            ]
           },
-          "storage_key": { "type": "string" },
-          "sha256": { "type": "string" },
-          "file_size": { "type": "integer" },
-          "mime_type": { "type": "string" },
-          "source_url": { "type": ["string", "null"] },
-          "source_job_id": { "type": ["string", "null"] },
-          "captured_at": { "type": "string" }
+          "storage_key": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "file_size": {
+            "type": "integer"
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "source_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_job_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "captured_at": {
+            "type": "string"
+          }
         }
       }
     },
@@ -43,21 +96,55 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["stage", "message"],
+        "required": [
+          "stage",
+          "message"
+        ],
         "properties": {
-          "stage": { "type": "string", "enum": ["discover", "fetch", "parse", "normalize"] },
-          "error_class": { "type": ["string", "null"] },
-          "message": { "type": "string" },
-          "url": { "type": ["string", "null"] }
+          "stage": {
+            "type": "string",
+            "enum": [
+              "discover",
+              "fetch",
+              "parse",
+              "normalize"
+            ]
+          },
+          "error_class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
         }
       }
     },
     "stats": {
       "type": "object",
       "properties": {
-        "pages_fetched": { "type": "integer" },
-        "jobs_found": { "type": "integer" }
+        "pages_fetched": {
+          "type": "integer"
+        },
+        "jobs_found": {
+          "type": "integer"
+        }
       }
+    },
+    "sitemap_urls": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Optional: vollstaendige URL-Liste der Sitemap zum Laufzeitpunkt — ermöglicht exakte MISSING/REMOVED-Ableitung auch bei Fortsetzungsläufen."
     }
   }
 }

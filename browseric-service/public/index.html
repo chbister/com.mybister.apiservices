@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>browseric – Authentifizierung</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">browseric<span class="mvp">MVP</span></div>
+    <div class="status-strip">
+      <span class="pill" id="svc-status" data-state="unknown">Service: –</span>
+      <span class="pill" id="browser-status" data-state="unknown">Browser: –</span>
+      <span class="pill" id="auth-status" data-state="unknown">Auth: –</span>
+      <span class="pill" id="ws-status" data-state="unknown">WS: –</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel controls">
+      <h2>Steuerung</h2>
+      <div class="url-row">
+        <span class="label">Ziel-URL</span>
+        <span id="browser-url" class="url" title="">–</span>
+      </div>
+
+      <div class="buttons">
+        <button id="btn-start" class="primary">Authentifizierung starten</button>
+        <button id="btn-verify">Session überprüfen</button>
+        <button id="btn-finish">Authentifizierung abschließen</button>
+        <button id="btn-cancel">Abbrechen</button>
+        <button id="btn-delete" class="danger">Session löschen</button>
+      </div>
+
+      <div class="meta">
+        <div><span class="label">Profil</span> <code id="profile-dir">–</code></div>
+        <div><span class="label">Auth-Timeout</span> <span id="auth-timeout">–</span></div>
+        <div><span class="label">Frames</span> <span id="frame-stats">–</span></div>
+      </div>
+
+      <h2>Technische Fehlermeldungen</h2>
+      <pre id="error-log" class="error-log">keine</pre>
+    </section>
+
+    <section class="panel viewer">
+      <div class="viewer-head">
+        <h2>Entfernter Chromium</h2>
+        <span id="viewport-label" class="label">1280 × 900</span>
+      </div>
+      <div id="canvas-wrap" class="canvas-wrap" tabindex="0">
+        <canvas id="screen" width="1280" height="900"></canvas>
+        <div id="canvas-placeholder" class="placeholder">
+          Keine aktive Browser-Verbindung.<br />
+          Starte die Authentifizierung, um die Oberfläche zu sehen.
+        </div>
+      </div>
+      <div class="viewer-foot">
+        <button id="btn-paste" title="Text aus der lokalen Zwischenablage einfügen">Zwischenablage einfügen</button>
+        <span class="hint">Klicke in die Darstellung, um Maus und Tastatur zu steuern.</span>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

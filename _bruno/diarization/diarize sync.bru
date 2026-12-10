@@ -4,11 +4,6 @@ meta {
   seq: 6
 }
 
-docs {
-  Komplette Sprecherzeitlinie -> 200 {speakers[{start,end,speaker}], speaker_durations,
-  number_speakers, multi_speaker, metadata{}}.
-}
-
 post {
   url: {{baseUrlDiarization}}/v1/diarize
   body: multipartForm
@@ -16,7 +11,7 @@ post {
 }
 
 body:multipart-form {
-  file: @file(assets/sample-speech.wav)
+  file: @file(/Users/christianbister/Downloads/pressekonferenz.m4a) @contentType(audio/mp4)
 }
 
 tests {
@@ -34,4 +29,9 @@ tests {
 settings {
   encodeUrl: true
   timeout: 0
+}
+
+docs {
+  Komplette Sprecherzeitlinie -> 200 {speakers[{start,end,speaker}], speaker_durations,
+  number_speakers, multi_speaker, metadata{}}.
 }

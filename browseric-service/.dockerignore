@@ -1,0 +1,7 @@
+# Nie ins Image: lokale Abhängigkeiten, Build-Ausgabe, ECHTE Session-Daten.
+node_modules
+dist
+data
+.debug
+.env
+*.log

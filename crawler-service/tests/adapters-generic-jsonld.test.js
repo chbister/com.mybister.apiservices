@@ -104,6 +104,126 @@ describe('generic_jsonld.discoverJobs', () => {
   });
 });
 
+describe('generic_jsonld.discoverJobs ueber Sitemap', () => {
+  /** @returns {object} Stub-http mit robots-Hinweis, Index und Sub-Sitemaps */
+  function sitemapHttp() {
+    return stubHttpClient({
+      'https://jobs.example.com/robots.txt': {
+        status: 200,
+        contentType: 'text/plain',
+        body: 'User-agent: *\nAllow: /\nSitemap: https://jobs.example.com/sitemap.xml',
+      },
+      'https://jobs.example.com/sitemap.xml': { status: 200, body: fixture('sitemap-index.xml') },
+      'https://jobs.example.com/de-sitemap.xml': { status: 200, body: fixture('sitemap-de.xml') },
+      'https://jobs.example.com/en-sitemap.xml': {
+        status: 200,
+        body: '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://jobs.example.com/en/epsilon-role-1004-ex0004</loc></url></urlset>',
+      },
+    });
+  }
+
+  const SITEMAP_SOURCE = {
+    career_url: 'https://jobs.example.com/de',
+    adapter_type: 'generic_jsonld',
+    adapter_config: { sitemap: true },
+  };
+
+  it('findet Detail-URLs ueber robots.txt -> Index -> Sub-Sitemaps', async () => {
+    const ctx = makeAdapterCtx({ careerSource: SITEMAP_SOURCE, http: sitemapHttp() });
+    const refs = await genericJsonld.discoverJobs(ctx);
+    const urls = refs.map((ref) => ref.url);
+    expect(urls).toEqual([
+      'https://jobs.example.com/de/alpha-role-1001-ex0001',
+      'https://jobs.example.com/de/beta-role-1002-ex0002',
+      'https://jobs.example.com/de/gamma-role-1003-ex0003',
+      'https://jobs.example.com/en/epsilon-role-1004-ex0004',
+    ]);
+    expect(refs.every((ref) => ref.needsDetail === true)).toBe(true);
+    expect(urls).not.toContain('https://jobs.example.com/de'); // Startseite
+    expect(ctx.errors).toHaveLength(0);
+  });
+
+  it('ruft nur die Sitemap-URLs ab, nicht die (leere) Listenseite', async () => {
+    const http = sitemapHttp();
+    const ctx = makeAdapterCtx({ careerSource: SITEMAP_SOURCE, http });
+    await genericJsonld.discoverJobs(ctx);
+    expect(http.calls.map((call) => call.url)).not.toContain('https://jobs.example.com/de');
+  });
+
+  it('parst die SSR-Detailseite (JSON-LD @graph) und validiert den Job', async () => {
+    const http = stubHttpClient({
+      'https://jobs.example.com/de/alpha-role-1001-ex0001': {
+        status: 200,
+        body: fixture('jsonld-graph-detail.html'),
+      },
+    });
+    const ctx = makeAdapterCtx({ careerSource: SITEMAP_SOURCE, http, artifacts: stubArtifacts() });
+    const ref = {
+      source_job_id: 'https://jobs.example.com/de/alpha-role-1001-ex0001',
+      url: 'https://jobs.example.com/de/alpha-role-1001-ex0001',
+      raw: { url: 'https://jobs.example.com/de/alpha-role-1001-ex0001' },
+      listedOnUrl: null,
+      needsDetail: true,
+    };
+    const fetched = await genericJsonld.fetchJob(ctx, ref);
+    const job = genericJsonld.normalizeJob(fetched.raw, {
+      crawledAt: '2026-11-30T12:00:00.000Z',
+      http: fetched.http,
+      listedOnUrl: null,
+    });
+    expect(validateUnifiedJob(job), JSON.stringify(validateUnifiedJob.errors)).toBe(true);
+    expect(job.source.job_title).toBe('Access Modules Engineer (m/w/d)');
+    expect(job.source.job_description).toContain('Zugangs- und Systemkomponenten');
+    expect(job.original_url).toBe('https://jobs.example.com/de/alpha-role-1001-ex0001');
+    expect(job.derived.adapter_type).toBe('generic_jsonld');
+  });
+
+  it('liefert raw: null, wenn die Detailseite kein JobPosting hat (stiller Uebersprung)', async () => {
+    const http = stubHttpClient({
+      'https://jobs.example.com/de': { status: 200, body: fixture('html-detail.html') },
+    });
+    const ctx = makeAdapterCtx({ careerSource: SITEMAP_SOURCE, http });
+    const ref = {
+      source_job_id: 'https://jobs.example.com/de',
+      url: 'https://jobs.example.com/de',
+      raw: { url: 'https://jobs.example.com/de' },
+      listedOnUrl: null,
+      needsDetail: true,
+    };
+    const fetched = await genericJsonld.fetchJob(ctx, ref);
+    expect(fetched.raw).toBeNull();
+    expect(ctx.errors).toHaveLength(0);
+  });
+
+  it('wirft HttpStatus, wenn die Detailseite 500 liefert (kein Leer-Job)', async () => {
+    const http = stubHttpClient({
+      'https://jobs.example.com/de/alpha-role-1001-ex0001': { status: 500, body: 'boom' },
+    });
+    const ctx = makeAdapterCtx({ careerSource: SITEMAP_SOURCE, http });
+    const ref = {
+      source_job_id: 'https://jobs.example.com/de/alpha-role-1001-ex0001',
+      url: 'https://jobs.example.com/de/alpha-role-1001-ex0001',
+      raw: { url: 'https://jobs.example.com/de/alpha-role-1001-ex0001' },
+      listedOnUrl: null,
+      needsDetail: true,
+    };
+    await expect(genericJsonld.fetchJob(ctx, ref)).rejects.toMatchObject({ errorClass: 'HttpStatus' });
+  });
+
+  it('validiert die Sitemap-spezifische adapter_config', () => {
+    expect(genericJsonld.validateConfiguration({ sitemap: true, max_jobs: 250 })).toEqual({
+      valid: true,
+      errors: [],
+    });
+    expect(genericJsonld.validateConfiguration({ sitemap: 7 })).toMatchObject({
+      valid: false,
+      errors: expect.arrayContaining([expect.stringContaining('sitemap')]),
+    });
+    expect(genericJsonld.validateConfiguration({ seen_urls: [42] })).toMatchObject({ valid: false });
+    expect(genericJsonld.validateConfiguration({ max_jobs: 'viel' })).toMatchObject({ valid: false });
+  });
+});
+
 describe('generic_jsonld.normalizeJob', () => {
   const postings = collectJobPostings(extractJsonLdObjects(fixture('jsonld-page.html')));
 
