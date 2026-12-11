@@ -1,0 +1,12 @@
+meta {
+  name: transcript
+  type: folder
+  seq: 30
+}
+
+docs {
+  Sprecher-Protokoll: holt nach zwei Laeufen die Download-Endpunkte von
+  asr und diarization ab und fusioniert sie (POST /v1/transcript).
+  Voraussetzung: 'asr async' + 'diarize async' (oder sync) - die resultierenden
+  Download-URLs als asr_download_url / diarize_download_url uebergeben.
+}

@@ -1,0 +1,45 @@
+meta {
+  name: transcript text
+  type: http
+  seq: 3
+}
+
+docs {
+  Gleicher Aufruf, aber format=text -> Klartext-Protokoll
+  ([hh:mm:ss] Sprecher 1: ...); die job_ids kommen als X-Asr-Job-Id /
+  X-Diarize-Job-Id-Header mit.
+}
+
+post {
+  url: {{baseUrlTranscript}}/v1/transcript
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "asr_download_url": "{{baseUrlAsrTiny}}/v1/asr/download/{{jobIdAsr}}",
+    "diarize_download_url": "{{baseUrlDiarization}}/v1/diarize/download/{{jobIdDiar}}",
+    "format": "text"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort ist text/plain und traegt die job_ids im Header", function() {
+    expect(res.getHeader("content-type")).to.contain("text/plain");
+    expect(res.getHeader("x-asr-job-id")).to.equal("{{jobIdAsr}}");
+    expect(res.getHeader("x-diarize-job-id")).to.equal("{{jobIdDiar}}");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}

@@ -1898,6 +1898,76 @@ services:
         aliases:
           - debug-processor-link
 
+  # --- Transcript (ASR + Diarization -> Sprecherprotokoll) -------------------
+  # Holt nach zwei Laeufen die Download-Endpunkte von asr und diarization ab
+  # und fusioniert sie zu einem Sprecher-Protokoll (POST /v1/transcript).
+  transcript:
+    image: ghcr.io/chbister/transcript:latest
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.transcript.rule=Host(`transcript.api.mybister.com`)"
+      - "traefik.http.routers.transcript.entrypoints=websecure"
+      - "traefik.http.routers.transcript.tls=true"
+      - "traefik.http.routers.transcript.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.transcript.middlewares=apikey-auth"
+      - "traefik.http.routers.transcript-health.rule=Host(`transcript.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.transcript-health.entrypoints=websecure"
+      - "traefik.http.routers.transcript-health.tls=true"
+      - "traefik.http.routers.transcript-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.transcript-health.priority=100"
+      - "traefik.http.routers.transcript-health.service=transcript"
+      - "traefik.http.services.transcript.loadbalancer.server.port=8000"
+    environment:
+      <<: *common-env
+      # HTTPS-Ziele (asr-<modell>.api.mybister.com, diarization.api.mybister.com)
+      # brauchen den ForwardAuth-Key im X-API-Key-Header - Muster processor-service.
+      API_KEY: "${API_KEY:-}"
+      TRANSCRIPT_FETCH_TIMEOUT: "${TRANSCRIPT_FETCH_TIMEOUT:-60}"
+    restart: unless-stopped
+    profiles: [ "prod" ]
+    expose:
+      - "8000"
+    networks:
+      edge:
+      app:
+        aliases:
+          - transcript-link
+
+  transcript-image-builder:
+    build:
+      context: ./transcript-service
+    image: ghcr.io/chbister/transcript:latest
+    profiles: [ "build" ]
+    entrypoint: ["echo", "Service transcript-image-builder is only for building the image"]
+    restart: "no"
+
+  transcript-dev:
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.transcript-dev.rule=PathPrefix(`/transcript`)"
+      - "traefik.http.routers.transcript-dev.entrypoints=web"
+      - "traefik.http.routers.transcript-dev.middlewares=transcript-strip"
+      - "traefik.http.middlewares.transcript-strip.stripprefix.prefixes=/transcript"
+      - "traefik.http.services.transcript-dev.loadbalancer.server.port=8000"
+    build:
+      context: ./transcript-service
+    image: transcript:local
+    environment:
+      <<: *common-env
+      UVICORN_RELOAD: "1"
+    profiles: [ "dev" ]
+    expose:
+      - "8000"
+    volumes:
+      - ./transcript-service/app:/srv/app:rw
+    networks:
+      edge:
+      app:
+        aliases:
+          - transcript-link
+
   callback-tester:
     image: ghcr.io/chbister/callback-tester:latest
     labels:

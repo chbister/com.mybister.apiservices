@@ -15,13 +15,28 @@ _bruno/
 │   ├── api.mybister.com.bru  Prod: https://<service-id>.api.mybister.com (+ X-API-Key)
 │   └── ask.vereinstalk.de.bru  Legacy (nur baseUrl)
 ├── assets/                 Testdateien (Pfade in den Requests sind relativ zu diesem Ordner)
-├── asr/ … statusbar/       je Ordner = ein Service, je Datei = ein Endpoint
+├── asr/ … transcript/      je Ordner = ein Service, je Datei = ein Endpoint
 ├── local-gpu/              nur ohne Docker (make local-asr / -diarization / -debug-processor)
 └── _obsolete_/             alte flache Requests (Referenz, nicht mehr genutzt)
 ```
 
 Pro Service liegen typischerweise `health`, der Haupt-Endpoint und – bei async Services –
 `status`/`download`-Requests.
+
+## Antwort-Konvention: job_id
+
+Alle job-basierten Services (asr, diarization, ner, ocr, metadata, media) tragen die
+`job_id` additiv als Key im Ergebnis-Objekt – synchron erzeugte Antworten ebenfalls
+(die Sync-Antwort speichert das Ergebnis zusätzlich als Job, `status`/`download`
+funktionieren dadurch auch dafür):
+
+- `download`-Antworten: `expect(body).to.have.property("job_id")`
+- `status`-Antworten: `body.result.job_id == body.job_id`
+- Fehlerantworten (`detail`): `{"job_id": ..., "error": ...}`, sofern eine id existiert
+
+Der `transcript-service` ist synchron und speichert keine eigenen Jobs; seine Antwort
+trägt die beiden Quell-IDs als `asr_job_id` / `diarize_job_id` (bei `format=text`
+als `X-Asr-Job-Id` / `X-Diarize-Job-Id`-Header).
 
 ## Umgebungen
 
@@ -56,6 +71,16 @@ danach in Ruhe `status` und `download` ausführen:
 | `jobIdMetadata` | `metadata/metadata async` |
 
 Ohne diesen Auflauf antworten `status`/`download` mit `404`.
+
+## Sprecher-Protokoll (transcript)
+
+`transcript/transcript json` und `transcript/transcript text` holen nach einem
+ASR-Lauf (`jobIdAsr`) und einem Diarize-Lauf (`jobIdDiar`) beide `download`-Endpunkte
+ab und fusionieren sie zu einem Sprecher-Protokoll:
+
+```
+POST /v1/transcript  { asr_download_url, diarize_download_url, speaker_names?, format? }
+```
 
 ## Assets
 

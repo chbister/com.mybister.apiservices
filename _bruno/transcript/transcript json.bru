@@ -1,0 +1,56 @@
+meta {
+  name: transcript json
+  type: http
+  seq: 2
+}
+
+docs {
+  Voraussetzung: 'asr async' (jobIdAsr) und 'diarize async' (jobIdDiar).
+  Holt beide Download-Endpunkte ab und liefert {segments, utterances,
+  speakers, transcript, asr_job_id, diarize_job_id, metadata}.
+}
+
+post {
+  url: {{baseUrlTranscript}}/v1/transcript
+  body: json
+  auth: inherit
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "asr_download_url": "{{baseUrlAsrTiny}}/v1/asr/download/{{jobIdAsr}}",
+    "diarize_download_url": "{{baseUrlDiarization}}/v1/diarize/download/{{jobIdDiar}}",
+    "speaker_names": {"SPEAKER_00": "Anna", "SPEAKER_01": "Bernd"},
+    "format": "json"
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die erwarteten Felder", function() {
+    const body = res.getBody();
+    expect(body).to.have.property("segments");
+    expect(body).to.have.property("utterances");
+    expect(body).to.have.property("speakers");
+    expect(body).to.have.property("transcript");
+    expect(body).to.have.property("metadata");
+    expect(body).to.have.property("asr_job_id");
+    expect(body).to.have.property("diarize_job_id");
+  });
+  test("Quell-job_ids stimmen mit den URLs ueberein", function() {
+    const body = res.getBody();
+    expect(body.asr_job_id).to.equal("{{jobIdAsr}}");
+    expect(body.diarize_job_id).to.equal("{{jobIdDiar}}");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
