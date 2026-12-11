@@ -486,6 +486,8 @@ async def asr_gpu(
     os.close(temp_fd)
 
     lang_val = None if (language or "").lower() == "auto" else language
+    # Erst im (a)synchronen Pfad erzeugt; fuer Fehlerantworten im Sync-Pfad.
+    job_id: Optional[str] = None
 
     try:
         if file:
@@ -590,6 +592,10 @@ async def asr_gpu(
             return JSONResponse(status_code=202, content=response_content)
 
         # Sync path
+        # job_id erzeugen und Ergebnis speichern: Antwort traegt die job_id
+        # und ist ueber /status + /download abrufbar (Antwort-Konvention).
+        job_id = f"{ulid.ULID()}-{socket.gethostname()}"
+
         loop = asyncio.get_running_loop()
         future = executor.submit(
             transcribe_worker_gpu,
@@ -609,12 +615,14 @@ async def asr_gpu(
             os.remove(temp_path)
 
         if not response["success"]:
-            raise HTTPException(status_code=500, detail=response["error"])
+            raise job_error(500, job_id, str(response["error"]))
 
         result = response["result"]
         if callback_url:
             result["callback_url"] = callback_url
 
+        result = with_job_id(result, job_id)
+        save_job_result(job_id, result, "completed")
         return result
 
     except HTTPException:
@@ -623,7 +631,7 @@ async def asr_gpu(
         if os.path.exists(temp_path):
             os.remove(temp_path)
         logger.error("GPU ASR endpoint failed: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise job_error(500, job_id, str(e))
 
 
 class SegmentOut(BaseModel):
@@ -678,6 +686,27 @@ def get_job_data(job_id: str) -> Optional[Dict[str, Any]]:
         return None
     with open(job_file, "r") as f:
         return json.load(f)
+
+
+def with_job_id(result: Any, job_id: str) -> Any:
+    """Antwort-Konvention: jede gelungene Antwort traegt die job_id.
+
+    Additiv als Key ins Ergebnis-Objekt (kein Wrapper), damit bestehende
+    Consumer unveraendert weiterlaufen. Nicht-dict-Ergebnisse bleiben unveraendert.
+    """
+    if isinstance(result, dict):
+        return {**result, "job_id": job_id}
+    return result
+
+
+def job_error(status_code: int, job_id: Optional[str], message: str) -> HTTPException:
+    """HTTP-Fehlerantwort; traegt die job_id, sofern eine existiert."""
+    if job_id:
+        return HTTPException(
+            status_code=status_code,
+            detail={"job_id": job_id, "error": message},
+        )
+    return HTTPException(status_code=status_code, detail=message)
 
 
 async def run_async_job(job_id: str, file_path: str, lang: Optional[str], vad: bool, ts: bool, callback: Optional[str], file_name: Optional[str] = None, file_url: Optional[str] = None):
@@ -792,6 +821,8 @@ async def asr(
     os.close(temp_fd) # Close it as we will open it with 'wb' or via os.fdopen
     
     lang_val = None if (language or "").lower() == "auto" else language
+    # Erst im (a)synchronen Pfad erzeugt; fuer Fehlerantworten im Sync-Pfad.
+    job_id: Optional[str] = None
 
     try:
         if file:
@@ -891,6 +922,10 @@ async def asr(
             return JSONResponse(status_code=202, content=response_content)
 
         # Sync path: Also offload to the separate process to keep this worker's event loop free
+        # job_id erzeugen und Ergebnis speichern: Antwort traegt die job_id
+        # und ist ueber /status + /download abrufbar (Antwort-Konvention).
+        job_id = f"{ulid.ULID()}-{socket.gethostname()}"
+
         loop = asyncio.get_running_loop()
         future = executor.submit(transcribe_worker, temp_path, MODEL_SIZE, COMPUTE_TYPE, lang_val, vad_filter, timestamps,
                                  file.filename if file else None, file_url)
@@ -900,12 +935,14 @@ async def asr(
             os.remove(temp_path)
 
         if not response["success"]:
-            raise HTTPException(status_code=500, detail=response["error"])
+            raise job_error(500, job_id, str(response["error"]))
             
         result = response["result"]
         if callback_url:
             result["callback_url"] = callback_url
-            
+
+        result = with_job_id(result, job_id)
+        save_job_result(job_id, result, "completed")
         return result
 
     except HTTPException:
@@ -916,14 +953,14 @@ async def asr(
         if os.path.exists(temp_path):
             os.remove(temp_path)
         logger.error("ASR endpoint failed: %s, %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise job_error(500, job_id, str(e))
 
 
 @app.get("/v1/asr/status/{job_id}")
 async def get_status(job_id: str):
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     response = {
         "job_id": data["job_id"],
         "status": data["status"],
@@ -939,7 +976,7 @@ async def get_status(job_id: str):
 async def download_result(job_id: str):
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     if data["status"] != "completed":
-        raise HTTPException(status_code=400, detail=f"Job status is {data['status']}")
-    return data["result"]
+        raise job_error(400, job_id, f"Job status is {data['status']}")
+    return with_job_id(data["result"], data["job_id"])

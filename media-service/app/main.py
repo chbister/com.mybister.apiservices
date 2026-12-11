@@ -124,9 +124,30 @@ def get_job_data(job_id: str) -> Optional[Dict[str, Any]]:
         return json.load(f)
 
 
+def with_job_id(result: Any, job_id: str) -> Any:
+    """Antwort-Konvention: jede gelungene Antwort traegt die job_id.
+
+    Additiv als Key ins Ergebnis-Objekt (kein Wrapper), damit bestehende
+    Consumer unveraendert weiterlaufen. Nicht-dict-Ergebnisse bleiben unveraendert.
+    """
+    if isinstance(result, dict):
+        return {**result, "job_id": job_id}
+    return result
+
+
+def job_error(status_code: int, job_id: Optional[str], message: str) -> HTTPException:
+    """HTTP-Fehlerantwort; traegt die job_id, sofern eine existiert."""
+    if job_id:
+        return HTTPException(
+            status_code=status_code,
+            detail={"job_id": job_id, "error": message},
+        )
+    return HTTPException(status_code=status_code, detail=message)
+
+
 def validate_job_id(job_id: str) -> str:
     if not JOB_ID_RE.match(job_id):
-        raise HTTPException(status_code=400, detail="Invalid job_id")
+        raise job_error(400, job_id, "Invalid job_id")
     return job_id
 
 
@@ -319,7 +340,7 @@ async def get_status(job_id: str):
     validate_job_id(job_id)
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     response = {
         "job_id": data["job_id"],
         "status": data["status"],
@@ -330,7 +351,8 @@ async def get_status(job_id: str):
         if data["status"] == "failed" and result.get("error"):
             response["error"] = result["error"]
         elif data["status"] == "completed":
-            response["result"] = result
+            # Antwort-Konvention: auch das Ergebnis-Objekt traegt die job_id.
+            response["result"] = with_job_id(result, data["job_id"])
     return response
 
 
@@ -339,12 +361,12 @@ async def get_file(job_id: str):
     validate_job_id(job_id)
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     if data["status"] != "completed":
-        raise HTTPException(status_code=400, detail=f"Job status is {data['status']}")
+        raise job_error(400, job_id, f"Job status is {data['status']}")
     path = find_media_file(job_id)
     if not path:
-        raise HTTPException(status_code=404, detail="File not found (maybe expired)")
+        raise job_error(404, job_id, "File not found (maybe expired)")
     result = data.get("result") or {}
     return FileResponse(
         path,

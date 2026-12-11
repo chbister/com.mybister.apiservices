@@ -22,6 +22,7 @@ tests {
     const body = res.getBody();
     expect(body).to.have.property("multi_speaker");
     expect(body).to.have.property("number_speakers");
+    expect(body).to.have.property("job_id");
   });
 }
 

@@ -151,6 +151,27 @@ def get_job_data(job_id: str) -> Optional[Dict[str, Any]]:
     with open(job_file, "r") as f:
         return json.load(f)
 
+
+def with_job_id(result: Any, job_id: str) -> Any:
+    """Antwort-Konvention: jede gelungene Antwort traegt die job_id.
+
+    Additiv als Key ins Ergebnis-Objekt (kein Wrapper), damit bestehende
+    Consumer unveraendert weiterlaufen. Nicht-dict-Ergebnisse bleiben unveraendert.
+    """
+    if isinstance(result, dict):
+        return {**result, "job_id": job_id}
+    return result
+
+
+def job_error(status_code: int, job_id: Optional[str], message: str) -> HTTPException:
+    """HTTP-Fehlerantwort; traegt die job_id, sofern eine existiert."""
+    if job_id:
+        return HTTPException(
+            status_code=status_code,
+            detail={"job_id": job_id, "error": message},
+        )
+    return HTTPException(status_code=status_code, detail=message)
+
 async def run_async_job(job_id: str, text: str, callback: Optional[str]):
     loop = asyncio.get_running_loop()
     try:
@@ -233,24 +254,36 @@ async def ner(req: NerRequest):
         return JSONResponse(status_code=202, content=content)
 
     # Sync path
-    loop = asyncio.get_running_loop()
-    future = executor.submit(ner_worker, req.text)
-    response = await loop.run_in_executor(None, future.result)
-    
-    if not response["success"]:
-        raise HTTPException(status_code=500, detail=response["error"])
-        
-    result = response["result"]
-    if req.callback_url:
-        result["callback_url"] = req.callback_url
-        
-    return result
+    # job_id erzeugen und Ergebnis speichern: Antwort traegt die job_id
+    # und ist ueber /status + /download abrufbar (Antwort-Konvention).
+    job_id = f"{ulid.ULID()}-{socket.gethostname()}"
+
+    try:
+        loop = asyncio.get_running_loop()
+        future = executor.submit(ner_worker, req.text)
+        response = await loop.run_in_executor(None, future.result)
+
+        if not response["success"]:
+            raise job_error(500, job_id, str(response["error"]))
+
+        result = response["result"]
+        if req.callback_url:
+            result["callback_url"] = req.callback_url
+
+        result = with_job_id(result, job_id)
+        save_job_result(job_id, result, "completed")
+        return result
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("NER endpoint failed: %s", e)
+        raise job_error(500, job_id, str(e))
 
 @app.get("/v1/ner/status/{job_id}")
 async def get_status(job_id: str):
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     return {
         "job_id": data["job_id"],
         "status": data["status"],
@@ -261,7 +294,7 @@ async def get_status(job_id: str):
 async def download_result(job_id: str):
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     if data["status"] != "completed":
-        raise HTTPException(status_code=400, detail=f"Job status is {data['status']}")
-    return data["result"]
+        raise job_error(400, job_id, f"Job status is {data['status']}")
+    return with_job_id(data["result"], data["job_id"])

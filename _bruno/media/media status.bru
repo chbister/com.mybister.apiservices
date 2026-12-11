@@ -23,6 +23,13 @@ tests {
     expect(body).to.have.property("job_id");
     expect(body).to.have.property("status");
   });
+  test("Fertiges Ergebnis traegt die job_id", function() {
+    const body = res.getBody();
+    if (body.status === "completed" && body.result) {
+      expect(body.result).to.have.property("job_id");
+      expect(body.result.job_id).to.equal(body.job_id);
+    }
+  });
 }
 
 settings {

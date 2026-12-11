@@ -100,6 +100,27 @@ def get_job_data(job_id: str) -> Optional[Dict[str, Any]]:
         return json.load(f)
 
 
+def with_job_id(result: Any, job_id: str) -> Any:
+    """Antwort-Konvention: jede gelungene Antwort traegt die job_id.
+
+    Additiv als Key ins Ergebnis-Objekt (kein Wrapper), damit bestehende
+    Consumer unveraendert weiterlaufen. Nicht-dict-Ergebnisse bleiben unveraendert.
+    """
+    if isinstance(result, dict):
+        return {**result, "job_id": job_id}
+    return result
+
+
+def job_error(status_code: int, job_id: Optional[str], message: str) -> HTTPException:
+    """HTTP-Fehlerantwort; traegt die job_id, sofern eine existiert."""
+    if job_id:
+        return HTTPException(
+            status_code=status_code,
+            detail={"job_id": job_id, "error": message},
+        )
+    return HTTPException(status_code=status_code, detail=message)
+
+
 async def run_async_job(job_id: str, file_path: str, callback: Optional[str], file_name: Optional[str] = None, file_url: Optional[str] = None, worker=None):
     loop = asyncio.get_running_loop()
     # Default bleibt der bisherige speaker_check_worker - bestehende Aufrufe
@@ -335,7 +356,7 @@ def health():
 async def get_status(job_id: str):
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     return {
         "job_id": data["job_id"],
         "status": data["status"],
@@ -347,10 +368,10 @@ async def get_status(job_id: str):
 async def download_result(job_id: str):
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     if data["status"] != "completed":
-        raise HTTPException(status_code=400, detail=f"Job status is {data['status']}")
-    return data["result"]
+        raise job_error(400, job_id, f"Job status is {data['status']}")
+    return with_job_id(data["result"], data["job_id"])
 
 
 @app.post("/v1/speaker-check")
@@ -378,6 +399,8 @@ async def speaker_check(
     fd, temp_path = tempfile.mkstemp(suffix=suffix)
     os.close(fd)
     remove_after = True
+    # Erst im (a)synchronen Pfad erzeugt; fuer Fehlerantworten im Sync-Pfad.
+    job_id: Optional[str] = None
 
     try:
         if file:
@@ -430,8 +453,8 @@ async def speaker_check(
             
             return JSONResponse(status_code=202, content={
                 "job_id": job_id,
-                "status_url": f"/v1/diarization/status/{job_id}",
-                "download_url": f"/v1/diarization/download/{job_id}",
+                "status_url": f"/v1/speaker-check/status/{job_id}",
+                "download_url": f"/v1/speaker-check/download/{job_id}",
                 "message": "File download and processing started in background."
             })
 
@@ -456,6 +479,10 @@ async def speaker_check(
             return JSONResponse(status_code=202, content=content)
 
         # Sync path
+        # job_id erzeugen und Ergebnis speichern: Antwort traegt die job_id
+        # und ist ueber /status + /download abrufbar (Antwort-Konvention).
+        job_id = f"{uuid.uuid4()}-{socket.gethostname()}"
+
         try:
             audio = AudioSegment.from_file(temp_path)
             duration_sec = len(audio) / 1000.0
@@ -468,7 +495,7 @@ async def speaker_check(
         response = await loop.run_in_executor(None, future.result)
 
         if not response.get("success"):
-            raise HTTPException(status_code=500, detail=response.get("error"))
+            raise job_error(500, job_id, str(response.get("error")))
 
         if duration_sec is not None:
             response["result"]["metadata"]["input_duration_sec"] = round(duration_sec, 3)
@@ -477,13 +504,15 @@ async def speaker_check(
         result = response["result"]
         if callback_url:
             result["callback_url"] = callback_url
+        result = with_job_id(result, job_id)
+        save_job_result(job_id, result, "completed")
         return result
 
     except HTTPException:
         raise
     except Exception as e:
         logger.error("Speaker-check endpoint failed: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise job_error(500, job_id, str(e))
     finally:
         if remove_after:
             try:
@@ -696,7 +725,7 @@ def diarize_worker(
 async def get_diarize_status(job_id: str):
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     return {
         "job_id": data["job_id"],
         "status": data["status"],
@@ -708,10 +737,10 @@ async def get_diarize_status(job_id: str):
 async def download_diarize_result(job_id: str):
     data = get_job_data(job_id)
     if not data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     if data["status"] != "completed":
-        raise HTTPException(status_code=400, detail=f"Job status is {data['status']}")
-    return data["result"]
+        raise job_error(400, job_id, f"Job status is {data['status']}")
+    return with_job_id(data["result"], data["job_id"])
 
 
 @app.post("/v1/diarize")
@@ -747,6 +776,8 @@ async def diarize(
     fd, temp_path = tempfile.mkstemp(suffix=suffix)
     os.close(fd)
     remove_after = True
+    # Erst im (a)synchronen Pfad erzeugt; fuer Fehlerantworten im Sync-Pfad.
+    job_id: Optional[str] = None
 
     try:
         if file:
@@ -840,6 +871,10 @@ async def diarize(
             return JSONResponse(status_code=202, content=content)
 
         # Sync path
+        # job_id erzeugen und Ergebnis speichern: Antwort traegt die job_id
+        # und ist ueber /status + /download abrufbar (Antwort-Konvention).
+        job_id = f"{uuid.uuid4()}-{socket.gethostname()}"
+
         loop = asyncio.get_running_loop()
         future = executor.submit(
             diarize_worker, temp_path, file.filename if file else None, file_url
@@ -847,18 +882,20 @@ async def diarize(
         response = await loop.run_in_executor(None, future.result)
 
         if not response.get("success"):
-            raise HTTPException(status_code=500, detail=response.get("error"))
+            raise job_error(500, job_id, str(response.get("error")))
 
         result = response["result"]
         if callback_url:
             result["callback_url"] = callback_url
+        result = with_job_id(result, job_id)
+        save_job_result(job_id, result, "completed")
         return result
 
     except HTTPException:
         raise
     except Exception as e:
         logger.error("Diarize endpoint failed: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise job_error(500, job_id, str(e))
     finally:
         if remove_after:
             try:
