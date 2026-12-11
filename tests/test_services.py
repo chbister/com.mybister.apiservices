@@ -560,3 +560,169 @@ def test_audiosplit_unknown_id_is_404():
 
     assert response.status_code == 404
     assert response.json()["error"] == "Chunks folder not found"
+
+
+# ---------------------------------------------------------------------------
+# Antwort-Konvention: jede gelungene Antwort traegt die job_id (additiv),
+# Sync-Antworten erzeugen eine job_id und speichern das Ergebnis als Job,
+# Fehlerantworten tragen die job_id, sofern eine existiert.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.service("ner")
+def test_ner_sync_returns_job_id_and_is_downloadable():
+    """Sync-Antwort traegt die job_id; status + download liefern sie zurueck."""
+    response = httpx.post(
+        f"{BASE_URL}/ner/v1/ner",
+        json={"text": "Max Mustermann arbeitet bei der Muster AG in Zuerich."},
+        timeout=60.0,
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert "job_id" in body
+    job_id = body["job_id"]
+
+    status = httpx.get(f"{BASE_URL}/ner/v1/ner/status/{job_id}", timeout=10.0)
+    assert status.status_code == 200
+    assert status.json()["job_id"] == job_id
+    assert status.json()["status"] == "completed"
+
+    download = httpx.get(f"{BASE_URL}/ner/v1/ner/download/{job_id}", timeout=10.0)
+    assert download.status_code == 200
+    downloaded = download.json()
+    assert downloaded["job_id"] == job_id
+    assert "entities" in downloaded
+
+
+@pytest.mark.service("ner")
+def test_ner_unknown_job_error_carries_job_id():
+    """Fehlerantworten tragen die job_id, sofern eine existiert."""
+    response = httpx.get(f"{BASE_URL}/ner/v1/ner/download/doesnotexist", timeout=10.0)
+    assert response.status_code == 404
+    assert response.json()["detail"]["job_id"] == "doesnotexist"
+
+
+@pytest.mark.service("metadata")
+def test_metadata_sync_returns_job_id_and_is_downloadable():
+    """Sync-Antwort traegt die job_id; status + download sind abrufbar."""
+    image_path = "tests/data/ocr_test.png"
+    if not os.path.exists(image_path):
+        pytest.skip("Test image not found")
+
+    with open(image_path, "rb") as f:
+        response = httpx.post(
+            f"{BASE_URL}/metadata/metadata",
+            files={"file": ("ocr_test.png", f, "image/png")},
+            timeout=60.0,
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert "job_id" in body
+    job_id = body["job_id"]
+
+    status = httpx.get(f"{BASE_URL}/metadata/metadata/status/{job_id}", timeout=10.0)
+    assert status.status_code == 200
+    assert status.json()["job_id"] == job_id
+    assert status.json()["status"] == "done"
+
+    download = httpx.get(f"{BASE_URL}/metadata/metadata/download/{job_id}", timeout=10.0)
+    assert download.status_code == 200
+    assert download.json()["job_id"] == job_id
+
+
+@pytest.mark.service("metadata")
+def test_metadata_unknown_job_error_carries_job_id():
+    """Fehlerantworten tragen die job_id, sofern eine existiert."""
+    response = httpx.get(f"{BASE_URL}/metadata/metadata/download/doesnotexist", timeout=10.0)
+    assert response.status_code == 404
+    assert response.json()["detail"]["job_id"] == "doesnotexist"
+
+
+@pytest.mark.service("asr-tiny")
+def test_asr_sync_returns_job_id_and_download_matches():
+    """Sync-Antwort traegt die job_id; download liefert dasselbe Ergebnis."""
+    audio_path = "_bruno/assets/sample-speech.wav"
+    if not os.path.exists(audio_path):
+        pytest.skip("Sample audio not found")
+
+    with open(audio_path, "rb") as f:
+        response = httpx.post(
+            f"{BASE_URL}/asr-tiny/v1/asr",
+            files={"file": ("sample-speech.wav", f, "audio/wav")},
+            data={"language": "de"},
+            timeout=180.0,
+        )
+    assert response.status_code == 200
+    body = response.json()
+    assert "job_id" in body
+    job_id = body["job_id"]
+
+    download = httpx.get(f"{BASE_URL}/asr-tiny/v1/asr/download/{job_id}", timeout=10.0)
+    assert download.status_code == 200
+    downloaded = download.json()
+    assert downloaded["job_id"] == job_id
+    assert downloaded["text"] == body["text"]
+
+    status = httpx.get(f"{BASE_URL}/asr-tiny/v1/asr/status/{job_id}", timeout=10.0)
+    assert status.status_code == 200
+    assert status.json()["status"] == "completed"
+
+
+@pytest.mark.service("ocr")
+def test_ocr_download_contains_job_id():
+    """Auch die Download-Antwort traegt die job_id (sowohl fertig als auch laufend)."""
+    image_path = "tests/data/ocr_test.png"
+    if not os.path.exists(image_path):
+        pytest.skip("Test image not found")
+
+    with open(image_path, "rb") as f:
+        response = httpx.post(
+            f"{BASE_URL}/ocr/v1/ocr",
+            files={"file": ("ocr_test.png", f, "image/png")},
+            timeout=30.0,
+        )
+    assert response.status_code == 202
+    job_id = response.json()["job_id"]
+
+    for _ in range(60):
+        download = httpx.get(f"{BASE_URL}/ocr/v1/ocr/download/{job_id}", timeout=10.0)
+        body = download.json() if download.status_code == 200 else {}
+        if download.status_code == 200 and "text" in body:
+            break
+        time.sleep(2)
+    else:
+        pytest.skip("OCR job did not complete in time (worker not running?)")
+
+    assert body["job_id"] == job_id
+
+
+@pytest.mark.service("ocr")
+def test_ocr_unknown_job_error_carries_job_id():
+    """Fehlerantworten tragen die job_id, sofern eine existiert."""
+    response = httpx.get(f"{BASE_URL}/ocr/v1/ocr/download/doesnotexist", timeout=10.0)
+    assert response.status_code == 404
+    assert response.json()["detail"]["job_id"] == "doesnotexist"
+
+
+@pytest.mark.service("transcript")
+def test_transcript_maps_source_errors_with_job_id():
+    """Der transcript-service holt beide Download-Endpunkte ab und mappt Fehler.
+
+    Die URLs zeigen auf den Dienst selbst (eigener Container-Loopback): der
+    unbekannte Pfad liefert 404, dessen job_id muss im detail landen.
+    Die erfolgreiche Fusion ist in transcript-service/tests/ gemockt.
+    """
+    own = "http://127.0.0.1:8000"
+    response = httpx.post(
+        f"{BASE_URL}/transcript/v1/transcript",
+        json={
+            "asr_download_url": f"{own}/does-not-exist",
+            "diarize_download_url": f"{own}/also-not-found",
+        },
+        timeout=30.0,
+    )
+    assert response.status_code == 404
+    detail = response.json()["detail"]
+    assert detail["job_id"] == "does-not-exist"
+    assert detail["source"] == "asr"
+    assert detail["error"]

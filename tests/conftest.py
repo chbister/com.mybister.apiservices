@@ -22,6 +22,7 @@ ALL_SERVICES = [
     "emotion-vibe",
     "emotion-state",
     "debug-processor",
+    "transcript",
     "barcode",
     "callback-tester",
     "ocrpdf",

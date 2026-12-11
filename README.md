@@ -32,6 +32,13 @@ Acts as the reverse proxy.
   `http://localhost/<service-id>/v1/...`
 - **Auth**: All production routers are protected by the `ForwardAuth` middleware (`API_KEY` header). The only exception is `GET /health` per service, which is publicly reachable without a key (own Traefik router without the auth middleware).
 
+#### Response convention: `job_id`
+All job-based services (asr, diarization, ner, ocr, metadata, media) attach the `job_id`
+**additively as a key inside the result object** (no wrapper envelope) on every successful
+response – including synchronous ones. Sync responses also store the result as a job, so
+`status`/`download` work for them too. Error responses carry the `job_id` inside `detail`
+(`{"job_id": ..., "error": ...}`) whenever one exists. See ADR-003.
+
 ### 2. ASR (Speech-to-Text)
 Supports `tiny`, `small`, `medium`, and `large-v3` models.
 - **Endpoint**: `POST https://asr-<model>.api.mybister.com/v1/asr`
@@ -108,6 +115,22 @@ Combines ASR results with all analysis services.
     [00:01:16] Sprecher 2: Kurz nach neun.
     ```
   - Step-by-step guide (German): [docs/transkription-anleitung.md](docs/transkription-anleitung.md).
+
+### 4b. Transcript (Speaker Protocol, `transcript-service`)
+Productive sibling of the debug endpoint above: instead of taking the ASR/diarization
+bodies, it fetches both **download endpoints** itself and merges them.
+- **Endpoint**: `POST https://transcript.api.mybister.com/v1/transcript`
+- **Input**: `{"asr_download_url": ".../v1/asr/download/<job_id>", "diarize_download_url":
+  ".../v1/diarize/download/<job_id>", "speaker_names": {"SPEAKER_00": "Anna"}, "format": "json"}`.
+  Both URLs are fetched in parallel; with `API_KEY` set, requests are sent with an
+  `X-API-Key` header (service-to-service auth through Traefik).
+- **Output**: same shape as the debug endpoint (`segments`, `utterances`, `speakers`,
+  `transcript`, `metadata`) plus `asr_job_id` / `diarize_job_id` (the response-convention
+  source ids; the service is synchronous and stores no jobs of its own).
+  With `format=text` the body is plain text and the ids travel in the
+  `X-Asr-Job-Id` / `X-Diarize-Job-Id` headers.
+- **Errors**: upstream 400/404 are passed through, other upstream failures map to 502 –
+  always as `detail: {"job_id", "source", "error"}`.
 
 ### 5. TTS (Text-to-Speech)
 - **Endpoint**: `POST https://tts.api.mybister.com/v1/tts`

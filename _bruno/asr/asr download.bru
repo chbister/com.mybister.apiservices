@@ -23,6 +23,7 @@ tests {
     const body = res.getBody();
     expect(body).to.have.property("text");
     expect(body).to.have.property("segments");
+    expect(body).to.have.property("job_id");
   });
 }
 

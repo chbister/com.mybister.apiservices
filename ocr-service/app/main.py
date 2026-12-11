@@ -184,6 +184,27 @@ def get_job_data(job_id: str) -> Optional[Dict[str, Any]]:
     except Exception:
         return None
 
+
+def with_job_id(result: Any, job_id: str) -> Any:
+    """Antwort-Konvention: jede gelungene Antwort traegt die job_id.
+
+    Additiv als Key ins Ergebnis-Objekt (kein Wrapper), damit bestehende
+    Consumer unveraendert weiterlaufen. Nicht-dict-Ergebnisse bleiben unveraendert.
+    """
+    if isinstance(result, dict):
+        return {**result, "job_id": job_id}
+    return result
+
+
+def job_error(status_code: int, job_id: Optional[str], message: str) -> HTTPException:
+    """HTTP-Fehlerantwort; traegt die job_id, sofern eine existiert."""
+    if job_id:
+        return HTTPException(
+            status_code=status_code,
+            detail={"job_id": job_id, "error": message},
+        )
+    return HTTPException(status_code=status_code, detail=message)
+
 @app.get("/health")
 def health():
     return {
@@ -231,7 +252,7 @@ async def process_image(
 async def get_status(job_id: str):
     job_data = get_job_data(job_id)
     if not job_data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     
     return {
         "job_id": job_id,
@@ -243,11 +264,17 @@ async def get_status(job_id: str):
 async def download_result(job_id: str):
     job_data = get_job_data(job_id)
     if not job_data:
-        raise HTTPException(status_code=404, detail="Job not found")
+        raise job_error(404, job_id, "Job not found")
     
     if job_data["status"] == "completed":
-        return job_data["result"]
+        return with_job_id(job_data.get("result") or {}, job_id)
     elif job_data["status"] == "failed":
-        return JSONResponse(status_code=500, content={"detail": f"Job failed: {job_data.get('error', 'Unknown error')}"})
+        return JSONResponse(
+            status_code=500,
+            content={"job_id": job_id, "detail": f"Job failed: {job_data.get('error', 'Unknown error')}"},
+        )
     else:
-        return JSONResponse(status_code=200, content={"detail": f"Job status is {job_data['status']}"})
+        return JSONResponse(
+            status_code=200,
+            content={"job_id": job_id, "detail": f"Job status is {job_data['status']}"},
+        )

@@ -477,6 +477,27 @@ async def _run_job(job_id: str, tmpdir: str, path: str, original_name: str, sour
             logger.warning("Failed to cleanup temp directory %s: %s", tmpdir, e)
 
 
+def with_job_id(result: Any, job_id: str) -> Any:
+    """Antwort-Konvention: jede gelungene Antwort traegt die job_id.
+
+    Additiv als Key ins Ergebnis-Objekt (kein Wrapper), damit bestehende
+    Consumer unveraendert weiterlaufen. Nicht-dict-Ergebnisse bleiben unveraendert.
+    """
+    if isinstance(result, dict):
+        return {**result, "job_id": job_id}
+    return result
+
+
+def job_error(status_code: int, job_id: Optional[str], message: str) -> HTTPException:
+    """HTTP-Fehlerantwort; traegt die job_id, sofern eine existiert."""
+    if job_id:
+        return HTTPException(
+            status_code=status_code,
+            detail={"job_id": job_id, "error": message},
+        )
+    return HTTPException(status_code=status_code, detail=message)
+
+
 @app.get("/health")
 def health():
     return {
@@ -491,7 +512,7 @@ def health():
 def job_status(job_id: str):
     job = JOBS.get(job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="job_id not found")
+        raise job_error(404, job_id, "job_id not found")
     # Keep it stable and DB-friendly
     return {
         "job_id": job_id,
@@ -508,10 +529,10 @@ def job_status(job_id: str):
 def download_result(job_id: str):
     job = JOBS.get(job_id)
     if not job:
-        raise HTTPException(status_code=404, detail="job_id not found")
+        raise job_error(404, job_id, "job_id not found")
     if job.get("status") != "done":
-        raise HTTPException(status_code=400, detail=f"Job status is {job.get('status')}")
-    return job.get("result")
+        raise job_error(400, job_id, f"Job status is {job.get('status')}")
+    return with_job_id(job.get("result") or {}, job_id)
 
 
 @app.post("/metadata")
@@ -571,6 +592,15 @@ async def extract_metadata(
             try:
                 payload = await asyncio.to_thread(_extract_all, path, original_name, source)
                 logger.info("Metadata extracted successfully (sync)")
+                # Antwort-Konvention: job_id ins Ergebnis und als Job-Eintrag,
+                # damit /metadata/status + /metadata/download abrufbar sind.
+                payload = with_job_id(payload, job_id)
+                JOBS[job_id] = {
+                    "status": "done",
+                    "created_at_utc": _utc_now_iso(),
+                    "finished_at_utc": _utc_now_iso(),
+                    "result": payload,
+                }
                 return payload
             finally:
                 shutil.rmtree(tmpdir, ignore_errors=True)
@@ -609,4 +639,4 @@ async def extract_metadata(
         if isinstance(e, HTTPException):
             raise e
         logger.error("Metadata endpoint failed: %s", e)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise job_error(500, job_id, str(e))

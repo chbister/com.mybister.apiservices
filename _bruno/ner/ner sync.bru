@@ -32,6 +32,7 @@ tests {
     const body = res.getBody();
     expect(body).to.have.property("entities");
     expect(body).to.have.property("metadata");
+    expect(body).to.have.property("job_id");
   });
 }
 

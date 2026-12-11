@@ -32,6 +32,12 @@
       "host": "b03"
     },
     {
+      "id": "transcript",
+      "description": "Sprecher-Protokoll aus ASR- und Diarization-Ergebnissen (POST /v1/transcript)",
+      "compose_service": "transcript",
+      "host": "b03"
+    },
+    {
       "id": "sentiment",
       "description": "Sentiment-Analyse",
       "compose_service": "sentiment",
