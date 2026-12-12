@@ -249,10 +249,17 @@ dns-bulk-apply:
 #   make auth-list
 #   make auth-unban IP=195.178.110.15
 #   make auth-restart-test
-# Bei Bedarf mit der Host-Env-Datei starten:
-#   make auth-list COMPOSE="docker compose --env-file /home/theuser/__dotenv__/env.apiservices"
+# Mit anderer Env-Datei bzw. anderem Compose-Aufruf:
+#   make auth-list ENV_FILE=/pfad/zu/env.apiservices
+#   make auth-list AUTH_COMPOSE="docker compose -f docker-compose.yml"
 # ---------------------------------------------------------------------------
-AUTH_COMPOSE  ?= docker compose
+# Auf den Runnern liegt die Host-Env-Datei (env.apiservices) ausserhalb des
+# Checkouts. Ist sie vorhanden, wird sie fuer compose geladen – sonst
+# erscheinen beim exec die WARN-Zeilen "variable is not set" (harmlos: die
+# Werte stecken bereits im laufenden Container).
+ENV_FILE    ?= /home/theuser/__dotenv__/env.apiservices
+ENV_FLAG    := $(if $(wildcard $(ENV_FILE)),--env-file $(ENV_FILE),)
+AUTH_COMPOSE ?= docker compose $(ENV_FLAG)
 AUTH_SERVICE  ?= apikey-auth
 AUTH_API_SVC  ?= apikey-auth-api
 AUTH_PORT     ?= 8000
