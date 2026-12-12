@@ -628,6 +628,7 @@ Dokumentation):
 | Komponente | `host` | Rolle |
 |---|---|---|
 | `apikey-auth` | `*` (jeder Host) | Traefik-ForwardAuth-Middleware (Infrastruktur) |
+| `apikey-auth-api` | `*` (jeder Host) | Lesende API des forwardauthservice (Peer-Sync, `/metrics`); eigene CNAMEs `auth-sync-b01/b02/b03.mybister.com → b0X.mybister.com` sind **manuell** (kein `<id>.api.mybister.com`-Muster, deshalb bewusst kein Registry-DNS-Eintrag) |
 | `ocr-worker` | `b03` | Async-Worker zur `ocr` (gemeinsame Dateisystem-Queue) |
 | `callback-tester` | `b02` | Webhook-Testempfänger – CNAME manuell, kein Registry-DNS |
 
