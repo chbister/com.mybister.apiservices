@@ -1,4 +1,4 @@
-.PHONY: help up-prod up-dev down-prod down-dev up-careergraph-prod up-careergraph-dev down-careergraph-prod down-careergraph-dev local-asr local-diarization local-debug-processor prefetch-tts dev-service dev-service-stop test-e2e test-service registry dns dns-get dns-set dns-apply dns-sync dns-sync-apply dns-bulk dns-bulk-apply deploy-targets
+.PHONY: help up-prod up-dev down-prod down-dev up-careergraph-prod up-careergraph-dev down-careergraph-prod down-careergraph-dev local-asr local-diarization local-debug-processor prefetch-tts dev-service dev-service-stop test-e2e test-service registry dns dns-get dns-set dns-apply dns-sync dns-sync-apply dns-bulk dns-bulk-apply deploy-targets auth-list auth-unban auth-unban-all auth-sync auth-health auth-metrics auth-state auth-logs auth-restart-test
 
 PROFILE ?= dev
 ACTION ?= up
@@ -51,6 +51,17 @@ help:
 	@echo "  make dns-apply SERVICE=imageconvert HOST=b02 - CNAME schreiben"
 	@echo "  make dns-sync / dns-sync-apply         - Zone an Registry-Verteilung angleichen"
 	@echo "  make dns-bulk HOST=b02 / dns-bulk-apply HOST=b02 - alle CNAMEs eines Hosts"
+	@echo ""
+	@echo "apikey-auth (forwardauthservice, nur auf dem Host, siehe forwardauthservice-README):"
+	@echo "  make auth-list                          - aktive Fails/Blocks/Bans anzeigen"
+	@echo "  make auth-unban IP=1.2.3.4              - eine IP komplett entsperren"
+	@echo "  make auth-unban-all CONFIRM=1           - ALLE Eintraege entfernen"
+	@echo "  make auth-sync                          - sofortigen Peer-Sync anstossen"
+	@echo "  make auth-health                        - auth-/health und api-/health pruefen"
+	@echo "  make auth-metrics                       - Prometheus-Metriken der API"
+	@echo "  make auth-state                         - rohe State-Datei (pretty JSON)"
+	@echo "  make auth-logs                          - Live-Logs des Auth-Servers"
+	@echo "  make auth-restart-test                  - Neustart-Test (Bans muessen bleiben)"
 	@echo ""
 	@echo "Or use: make compose PROFILE=<prod|dev|kickfriends-prod|kickfriends-dev|careergraph-prod|careergraph-dev> ACTION=<up|down>"
 
@@ -229,3 +240,56 @@ dns-bulk:
 dns-bulk-apply:
 	@test -n "$(HOST)" || { echo "HOST fehlt - Aufruf: make dns-bulk-apply HOST=b02"; exit 1; }
 	@$(LOAD_ENV) $(REQUIRE_TOKEN) $(PYTHON) -m tools.hetzner_dns bulk --host $(HOST) --apply
+
+# ---------------------------------------------------------------------------
+# apikey-auth (forwardauthservice) am Host bedienen.
+# Die Ziele sprechen `docker compose exec <service>` an – der Service-Name
+# ist vom Compose-Projektnamen (commybisterapiservices-…) entkoppelt und
+# muss nicht ausgeschrieben werden. Im Checkout ausfuehren.
+#   make auth-list
+#   make auth-unban IP=195.178.110.15
+#   make auth-restart-test
+# Bei Bedarf mit der Host-Env-Datei starten:
+#   make auth-list COMPOSE="docker compose --env-file /home/theuser/__dotenv__/env.apiservices"
+# ---------------------------------------------------------------------------
+AUTH_COMPOSE  ?= docker compose
+AUTH_SERVICE  ?= apikey-auth
+AUTH_API_SVC  ?= apikey-auth-api
+AUTH_PORT     ?= 8000
+AUTH_API_PORT ?= 8001
+
+auth-list:
+	@$(AUTH_COMPOSE) exec -T $(AUTH_SERVICE) node unban.js --list
+
+auth-unban:
+	@test -n "$(IP)" || { echo "IP fehlt - Aufruf: make auth-unban IP=195.178.110.15"; exit 1; }
+	@$(AUTH_COMPOSE) exec -T $(AUTH_SERVICE) node unban.js $(IP)
+
+auth-unban-all:
+	@test "$(CONFIRM)" = "1" || { echo "Abbruch ohne CONFIRM=1 (leert ALLE Eintraege): make auth-unban-all CONFIRM=1"; exit 1; }
+	@$(AUTH_COMPOSE) exec -T $(AUTH_SERVICE) node unban.js --all
+
+auth-sync:
+	@$(AUTH_COMPOSE) exec -T $(AUTH_SERVICE) node unban.js --sync
+
+# Beide Prozesse laufen in getrennten Containern – jeder wird auf seinem
+# eigenen Loopback-Port geprueft (127.0.0.1:8001 existiert im Auth-Container NICHT).
+auth-health:
+	@$(AUTH_COMPOSE) exec -T $(AUTH_SERVICE) node -e "fetch('http://127.0.0.1:$(AUTH_PORT)/health').then(r=>r.text()).then(t=>console.log('auth -> 200 '+t)).catch(e=>{console.error('auth UNREACHABLE: '+e.message);process.exit(1)})"
+	@$(AUTH_COMPOSE) exec -T $(AUTH_API_SVC) node -e "fetch('http://127.0.0.1:$(AUTH_API_PORT)/health').then(r=>r.text()).then(t=>console.log('api  -> 200 '+t)).catch(e=>{console.error('api UNREACHABLE: '+e.message);process.exit(1)})"
+
+auth-metrics:
+	@$(AUTH_COMPOSE) exec -T $(AUTH_API_SVC) node -e "fetch('http://127.0.0.1:$(AUTH_API_PORT)/metrics').then(r=>r.text()).then(t=>process.stdout.write(t)).catch(e=>{console.error('metrics: '+e.message);process.exit(1)})"
+
+auth-state:
+	@$(AUTH_COMPOSE) exec -T $(AUTH_SERVICE) node unban.js --state
+
+auth-logs:
+	@$(AUTH_COMPOSE) logs --tail 100 -f $(AUTH_SERVICE)
+
+# Persistenz-Test: die Bans muessen den Neustart ueberleben.
+auth-restart-test:
+	@echo "--- Bans VOR dem Restart:"; $(AUTH_COMPOSE) exec -T $(AUTH_SERVICE) node unban.js --list
+	@$(AUTH_COMPOSE) restart $(AUTH_SERVICE)
+	@sleep 2
+	@echo "--- Bans NACH dem Restart (muessen identisch sein):"; $(AUTH_COMPOSE) exec -T $(AUTH_SERVICE) node unban.js --list
