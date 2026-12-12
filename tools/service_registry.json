@@ -184,6 +184,12 @@
       "description": "Traefik-ForwardAuth-Middleware, laeuft auf jedem Host"
     },
     {
+      "id": "apikey-auth-api",
+      "compose_service": "apikey-auth-api",
+      "host": "*",
+      "description": "Lesende API des forwardauthservice (Peer-Sync /state, /metrics), laeuft auf jedem Host, eigener CNAME auth-sync-b0X.mybister.com manuell"
+    },
+    {
       "id": "ocr-worker",
       "compose_service": "ocr-worker",
       "host": "b03",

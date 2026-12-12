@@ -122,10 +122,58 @@ services:
     restart: unless-stopped
     environment:
       API_KEY: ${API_KEY}
+      BAN_STORE_PATH: ${BAN_STORE_PATH:-/data/auth-state.json}
+      MAX_FAILED: ${MAX_FAILED:-2}
+      WINDOW_MS: ${WINDOW_MS:-600000}
+      BAN_MS: ${BAN_MS:-86400000}
+      HIST_MAX_FAILED: ${HIST_MAX_FAILED:-5}
+      HIST_WINDOW_MS: ${HIST_WINDOW_MS:-86400000}
+      KEEP_MS: ${KEEP_MS:-604800000}
+      SYNC_SECRET: ${SYNC_SECRET:-}
+      AUTH_PEERS: ${AUTH_PEERS:-}
+      SYNC_INTERVAL_MS: ${SYNC_INTERVAL_MS:-60000}
+      SYNC_TIMEOUT_MS: ${SYNC_TIMEOUT_MS:-2000}
+      SYNC_HOST: ${SYNC_HOST:-}
     labels:
+      # No router for this container: it is only reachable through the
+      # forwardauth middleware (internal network). The public surface is
+      # apikey-auth-api below.
       - "traefik.enable=true"
       - "traefik.http.middlewares.apikey-auth.forwardauth.address=http://apikey-auth:8000/"
       - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+    volumes:
+      - apikey_auth_data:/data:rw
+    networks:
+      - edge
+
+  # Read-only public API for the auth state: peer sync (GET /state with
+  # SYNC_SECRET) and aggregate metrics (GET /metrics, unauthenticated).
+  # Deliberately has no write endpoint; the state file is written only by
+  # apikey-auth above.
+  apikey-auth-api:
+    image: ghcr.io/chbister/com.mybister.forwardauthservice:latest
+    platform: linux/amd64
+    profiles: [ "base", "prod", "kickfriends-prod", "careergraph-prod" ]
+    restart: unless-stopped
+    command: ["node", "api.js"]
+    environment:
+      API_PORT: "8001"
+      BAN_STORE_PATH: ${BAN_STORE_PATH:-/data/auth-state.json}
+      SYNC_SECRET: ${SYNC_SECRET:-}
+      HIST_WINDOW_MS: ${HIST_WINDOW_MS:-86400000}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.apikey-auth-sync.rule=Host(`${SYNC_HOST}`)"
+      - "traefik.http.routers.apikey-auth-sync.entrypoints=websecure"
+      - "traefik.http.routers.apikey-auth-sync.tls=true"
+      - "traefik.http.routers.apikey-auth-sync.tls.certresolver=letsencrypt"
+      # No apikey-auth middleware here: that would be circular.
+      - "traefik.http.services.apikey-auth-api.loadbalancer.server.port=8001"
+    expose:
+      - "8001"
+    volumes:
+      - apikey_auth_data:/data:ro
     networks:
       - edge
   asr-image-builder:
@@ -2497,6 +2545,7 @@ volumes:
   media_files:
   media_jobs:
   audiosplit_data:
+  apikey_auth_data:
 networks:
   edge:
     external: true
