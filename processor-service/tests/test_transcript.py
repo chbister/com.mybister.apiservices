@@ -108,6 +108,11 @@ def test_endpoint_flat_lists():
     data = resp.json()
     assert data["utterances"][0]["display_name"] == "Anna"
     assert data["transcript"].startswith("[00:00:00] Anna:")
+    # display_name auch in den Einzel-Segmenten; unbenannter Sprecher als
+    # unmapped gemeldet (sonst faellt die automatische Benennung nicht auf)
+    assert all("display_name" in seg for seg in data["segments"])
+    assert data["segments"][0]["display_name"] == "Anna"
+    assert data["unmapped_speakers"] == ["SPEAKER_01"]
 
 
 def test_endpoint_full_service_responses():

@@ -105,6 +105,27 @@ def test_transcript_json_success(monkeypatch):
     assert body["metadata"]["asr_download_url"] == ASR_URL
     assert body["counts"]["turns"] == 2
 
+    # Ohne speaker_names: alle Sprecher sind automatisch benannt und werden
+    # als unmapped gemeldet; Segmente tragen das display_name-Feld.
+    assert body["unmapped_speakers"] == ["SPEAKER_00", "SPEAKER_01"]
+    assert all("display_name" in seg for seg in body["segments"])
+    assert body["segments"][0]["display_name"] == "Sprecher 1"
+
+
+def test_transcript_full_mapping_leaves_no_unmapped(monkeypatch):
+    response = _post(
+        monkeypatch,
+        speaker_names={"SPEAKER_00": "Anna", "SPEAKER_01": "Bernd"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+
+    assert body["unmapped_speakers"] == []
+    # display_name jetzt auch in den Einzel-Segmenten, nicht nur in utterances
+    for seg in body["segments"]:
+        assert seg["display_name"] in ("Anna", "Bernd")
+    assert body["segments"][0]["display_name"] == "Anna"
+
 
 def test_transcript_text_format_carries_job_ids_in_headers(monkeypatch):
     response = _post(monkeypatch, format="text")

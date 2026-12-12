@@ -42,6 +42,11 @@ tests {
     expect(body).to.have.property("metadata");
     expect(body).to.have.property("asr_job_id");
     expect(body).to.have.property("diarize_job_id");
+    expect(body).to.have.property("unmapped_speakers");
+  });
+  test("Segmente tragen das display_name", function() {
+    const body = res.getBody();
+    expect(body.segments[0]).to.have.property("display_name");
   });
   test("Quell-job_ids stimmen mit den URLs ueberein", function() {
     const body = res.getBody();

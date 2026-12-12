@@ -254,6 +254,18 @@ def build_transcript(
         utt["display_name"] = (
             names.get(str(speaker), str(speaker)) if speaker else "Unbekannt"
         )
+    # Auch die Einzel-Segmente tragen den Namen (additiv), damit die Zuordnung
+    # in jedem Antwortteil sichtbar ist.
+    for seg in merged:
+        speaker = seg.get("speaker")
+        seg["display_name"] = (
+            names.get(str(speaker), str(speaker)) if speaker else "Unbekannt"
+        )
+
+    # Sprecher ohne Eintrag in speaker_names: auffaellig machen, sonst bleiben
+    # unbewusst automatische "Sprecher N"-Namen in der Antwort stehen.
+    mapped = speaker_names or {}
+    unmapped_speakers = [s for s in names if not mapped.get(s)]
 
     return {
         "segments": merged,
@@ -261,6 +273,7 @@ def build_transcript(
         "speakers": speaker_summary(utterances, names),
         "transcript": format_transcript(utterances, names),
         "language": language,
+        "unmapped_speakers": unmapped_speakers,
         "counts": {
             "asr_segments": len(list(segments)),
             "merged_segments": len(merged),
