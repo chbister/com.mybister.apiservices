@@ -108,8 +108,10 @@ Combines ASR results with all analysis services.
   - Input: `asr_result` (answer of `/v1/asr`) + `diarization` (answer of `/v1/diarize`), or flat
     `segments` + `turns`; optional `speaker_names` (`{"SPEAKER_00": "Anna"}`) and
     `format` (`json` | `text`).
-  - Output: `segments` (with `speaker`, split at speaker changes), `utterances` (grouped),
-    `speakers` (summary) and `transcript`:
+  - Output: `segments` (with `speaker`, split at speaker changes, plus `display_name`),
+    `utterances` (grouped, with `display_name`), `speakers` (summary), `transcript`,
+    and `unmapped_speakers` (speakers without a `speaker_names` entry – they keep the
+    automatic "Sprecher n" name), plus `metadata`:
     ```text
     [00:01:12] Anna: Wann hat das Gespräch begonnen?
     [00:01:16] Sprecher 2: Kurz nach neun.
@@ -127,6 +129,9 @@ bodies, it fetches both **download endpoints** itself and merges them.
 - **Output**: same shape as the debug endpoint (`segments`, `utterances`, `speakers`,
   `transcript`, `metadata`) plus `asr_job_id` / `diarize_job_id` (the response-convention
   source ids; the service is synchronous and stores no jobs of its own).
+  `segments[]` and `utterances[]` carry the resolved `display_name`; speakers missing
+  from `speaker_names` keep the automatic "Sprecher n" name and are listed in
+  `unmapped_speakers`.
   With `format=text` the body is plain text and the ids travel in the
   `X-Asr-Job-Id` / `X-Diarize-Job-Id` headers.
 - **Errors**: upstream 400/404 are passed through, other upstream failures map to 502 –
