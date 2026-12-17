@@ -21,7 +21,11 @@ def test_service_health(service):
     response = httpx.get(url, timeout=10.0)
     assert response.status_code == 200
     data = response.json()
-    assert data["status"] == "ok"
+    if service == "ollama":
+        # Ollama hat keinen eigenen /health - Traefik rewrites auf /api/version.
+        assert "version" in data
+    else:
+        assert data["status"] == "ok"
 
 
 @pytest.mark.service("ocr")
