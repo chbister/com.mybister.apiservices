@@ -1,0 +1,48 @@
+meta {
+  name: chat completion
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrlOllama}}/api/chat
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "model": "{{ollamaChatModel}}",
+    "messages": [
+      {
+        "role": "user",
+        "content": "Antworte mit genau einem Wort: ok"
+      }
+    ],
+    "stream": false,
+    "options": {
+      "num_predict": 8
+    }
+  }
+}
+
+tests {
+  test("HTTP 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("Antwort enthaelt die Assistenten-Nachricht", function() {
+    expect(res.getBody().message).to.have.property("content");
+  });
+}
+
+settings {
+  encodeUrl: true
+  timeout: 120000
+}
+
+docs {
+  Braucht ein installiertes Modell (Standard: qwen2.5:3b, siehe .env.example
+  OLLAMA_CHAT_MODEL / Umgebungsvariable ollamaChatModel). Gegen Prod nur auf
+  ausdrueckliche Anweisung ausfuehren (AGENTS.md: keine Produktiv-Requests
+  ausser /health).
+}

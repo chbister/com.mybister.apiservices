@@ -726,3 +726,49 @@ def test_transcript_maps_source_errors_with_job_id():
     assert detail["job_id"] == "does-not-exist"
     assert detail["source"] == "asr"
     assert detail["error"]
+
+
+@pytest.mark.service("ollama")
+def test_ollama_health_via_version_rewrite():
+    """GET /ollama/health antwortet 200 - Traefik rewrites auf /api/version.
+
+    Ollama selbst kennt keinen /health-Endpunkt; der prod- wie der dev-Router
+    ersetzen den Pfad deshalb per replacePath-Middleware.
+    """
+    response = httpx.get(f"{BASE_URL}/ollama/health", timeout=10.0)
+    assert response.status_code == 200
+    assert "version" in response.json()
+
+
+@pytest.mark.service("ollama")
+def test_ollama_tags_lists_models():
+    """GET /ollama/api/tags liefert die (ggf. leere) Modellliste."""
+    response = httpx.get(f"{BASE_URL}/ollama/api/tags", timeout=10.0)
+    assert response.status_code == 200
+    assert isinstance(response.json().get("models"), list)
+
+
+@pytest.mark.service("ollama")
+def test_ollama_chat_with_installed_model():
+    """POST /ollama/api/chat nur, wenn ein Modell geladen ist.
+
+    CI zieht bewusst kein mehrere GB grosses Modell (der Test laeuft dort als
+    skip); auf einem Host mit `make prefetch-ollama` prueft er den vollen Weg.
+    """
+    tags = httpx.get(f"{BASE_URL}/ollama/api/tags", timeout=10.0)
+    models = tags.json().get("models", []) if tags.status_code == 200 else []
+    if not models:
+        pytest.skip("kein Ollama-Modell installiert (make prefetch-ollama)")
+
+    response = httpx.post(
+        f"{BASE_URL}/ollama/api/chat",
+        json={
+            "model": models[0]["name"],
+            "messages": [{"role": "user", "content": "Sag nur: ok"}],
+            "stream": False,
+            "options": {"num_predict": 8},
+        },
+        timeout=120.0,
+    )
+    assert response.status_code == 200
+    assert response.json()["message"]["content"]

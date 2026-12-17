@@ -399,6 +399,13 @@ Alle 24 eigenständig deploybaren Services aus `tools/service_registry.json`
 | `barcode` | `barcode.api.mybister.com` | CNAME | `b02.mybister.com.` |
 | `qrcode` | `qrcode.api.mybister.com` | CNAME | `b02.mybister.com.` |
 | `ics` | `ics.api.mybister.com` | CNAME | `b02.mybister.com.` |
+| `crawler` | `crawler.api.mybister.com` | CNAME | `b02.mybister.com.` |
+| `imageconvert` | `imageconvert.api.mybister.com` | CNAME | `b02.mybister.com.` |
+| `html2pdf` | `html2pdf.api.mybister.com` | CNAME | `b02.mybister.com.` |
+| `audiosplit` | `audiosplit.api.mybister.com` | CNAME | `b02.mybister.com.` |
+| `transcript` | `transcript.api.mybister.com` | CNAME | `b03.mybister.com.` |
+| `ollama` | `ollama.api.mybister.com` | CNAME | `b03.mybister.com.` |
+| `chat` | `chat.api.mybister.com` | CNAME | `b03.mybister.com.` |
 
 Skalierte Replikate (`--scale barcode=2`, `--scale metadata=2`) teilen sich
 jeweils **eine** Service-ID und erhalten **einen** CNAME.
@@ -589,12 +596,14 @@ Grundlage ist die zentrale, deklarative Registry **`tools/service_registry.json`
 Alle 21 vorab genannten Service-IDs existieren als eigenständig deploybare
 Services in `docker-compose.yml` (Traefik-Regel `Host(\`<service-id>.api.mybister.com\`)`,
 hostname-basiertes HTTPS-Routing ohne PathPrefix)
-und sind unverändert übernommen; inzwischen ergänzt: `ocrpdf`, `media`, `ics`:
+und sind unverändert übernommen; inzwischen ergänzt: `ocrpdf`, `media`, `ics`,
+`crawler`, `imageconvert`, `html2pdf`, `audiosplit`, `transcript`, `ollama`, `chat`:
 
 `asr-tiny`, `asr-small`, `asr-medium`, `asr-large`, `diarization`, `sentiment`,
 `emotion`, `emotion-nuance`, `emotion-state`, `emotion-vibe`, `emotion-hate`,
 `debug-processor`, `tts`, `convert`, `media`, `ocr`, `ocrpdf`, `extraction`, `ner`,
-`resume`, `metadata`, `barcode`, `qrcode`, `ics`
+`resume`, `metadata`, `barcode`, `qrcode`, `ics`, `transcript`, `crawler`,
+`imageconvert`, `html2pdf`, `audiosplit`, `ollama`, `chat`
 
 **Ziel-Host pro Service (Feld `host`):** Jeder Registry-Eintrag trägt den
 Host, auf dem der Service in der Deployment-Verteilung läuft – damit ist die
@@ -603,8 +612,8 @@ Registry die Single Source of Truth für DNS **und** Verteilung:
 | Host | Services |
 |---|---|
 | `b01` | `emotion`, `emotion-nuance`, `emotion-state`, `emotion-vibe`, `emotion-hate`, `debug-processor` |
-| `b02` | `metadata`, `convert`, `media`, `resume`, `barcode`, `qrcode`, `ics` |
-| `b03` | `asr-tiny`, `asr-small`, `asr-medium`, `asr-large`, `diarization`, `sentiment`, `ner`, `extraction`, `ocr`, `ocrpdf`, `tts` |
+| `b02` | `metadata`, `convert`, `media`, `resume`, `barcode`, `qrcode`, `ics`, `crawler`, `imageconvert`, `html2pdf`, `audiosplit` |
+| `b03` | `asr-tiny`, `asr-small`, `asr-medium`, `asr-large`, `diarization`, `transcript`, `sentiment`, `ner`, `extraction`, `ocr`, `ocrpdf`, `tts`, `ollama`, `chat` |
 
 Das Feld treibt die `EXPECTED`-Spalte in `list`/`get` (Fallback:
 `DEFAULT_DOCKER_HOST`) und `sync` (Abschnitt 5.5) an. **Und es steuert das

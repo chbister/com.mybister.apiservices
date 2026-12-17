@@ -371,6 +371,49 @@ be fetched individually or as a zip. Migrated from the standalone container `myb
 
 ---
 
+### 19. Ollama (local LLM inference) + Open WebUI (chat)
+
+CPU-only inference on **b03** (no GPU on b01–b03) with a small chat model
+(`qwen2.5:3b`, ~2 GB) plus `nomic-embed-text` for embeddings. Two surfaces with
+**deliberately different auth**:
+
+- **API** `https://ollama.api.mybister.com` – Traefik ForwardAuth (`X-API-Key`),
+  like every other suite service. `GET /health` is public (own router,
+  priority 100); Ollama has no `/health` endpoint, so Traefik rewrites the path
+  to `/api/version` (`replacePath` middleware).
+  - `GET /api/tags` (installed models), `POST /api/chat`, `POST /api/embeddings`,
+    `POST /api/generate` – all behind the API key.
+  - **No host port**: Ollama is reachable only via Traefik and internally over
+    `http://ollama:11434` (network `app`).
+- **Web UI** `https://chat.api.mybister.com` – Open WebUI, protected **only by
+  its own login** (first account becomes admin, then `ENABLE_SIGNUP=false` and
+  `DEFAULT_USER_ROLE=pending`), plus a Traefik `rateLimit` on the router as
+  brute-force protection. No ForwardAuth in front of the UI.
+  - Internally calls the model API via `OLLAMA_BASE_URL=http://ollama:11434`.
+  - State (users, chats, uploads) lives in the volume `open_webui_data`;
+    `WEBUI_SECRET_KEY` **must** be set in the host env, otherwise every user is
+    logged out on container restart.
+- **Memory guardrails**: `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1`,
+  `OLLAMA_KEEP_ALIVE=5m` (model unloads after idle) keep the footprint bounded
+  – b03 also runs other services.
+- **Models**: one-time prefetch on the host, `make prefetch-ollama PROFILE=prod`
+  (~2.3 GB into the `ollama_models` volume); dev: `PROFILE=dev` (container `ollama-dev`).
+- **Prod**: `ollama.api.mybister.com` + `chat.api.mybister.com` on **b03**
+  (containers `ollama`, `chat`); **Dev**: `http://localhost/ollama/...`
+  (container `ollama-dev`, path routing, no auth).
+- **Config**: `OLLAMA_KEEP_ALIVE`, `OLLAMA_NUM_PARALLEL`, `OLLAMA_MAX_LOADED_MODELS`,
+  `OLLAMA_MAX_QUEUE`, `OLLAMA_CHAT_MODEL`, `OLLAMA_EMBEDDINGS_MODEL`,
+  `OPEN_WEBUI_ENABLE_SIGNUP`, `OPEN_WEBUI_DEFAULT_USER_ROLE`,
+  `CHAT_RATELIMIT_AVERAGE`/`CHAT_RATELIMIT_BURST`, `WEBUI_SECRET_KEY`
+  (host env only, see `.env.example`).
+- **Tests**: E2E in `tests/test_services.py` (marker `service("ollama")` – the
+  chat test skips when no model is installed); Bruno collection `_bruno/ollama/`.
+- **Not yet**: consumers such as `com.itsforfinn.apps` (RAG) still point at a
+  local Ollama – switching them to `https://ollama.api.mybister.com` + API key
+  is a separate change in that repo (see ADR-006 in the DevLab workspace).
+
+---
+
 ## 🔄 Correlations & Relations
 
 1.  **Environment Separation**: The project uses Docker Compose **profiles** (`prod` vs `dev`). 
