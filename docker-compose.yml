@@ -2589,10 +2589,15 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
-      - "traefik.http.routers.ollama-dev.rule=PathPrefix(`/ollama`)"
+      # Zwei Router: der Health-Rewrite darf NIE auf /api/* greifen, sonst
+      # landet jeder Dev-Request auf /api/version (CI-Fund 2026-12-17).
+      - "traefik.http.routers.ollama-dev.rule=PathPrefix(`/ollama`) && !Path(`/ollama/health`)"
       - "traefik.http.routers.ollama-dev.entrypoints=web"
-      # stripprefix zuerst, Rewrite ersetzt den Pfad ohnehin komplett.
-      - "traefik.http.routers.ollama-dev.middlewares=ollama-strip,ollama-health-rewrite"
+      - "traefik.http.routers.ollama-dev.middlewares=ollama-strip"
+      - "traefik.http.routers.ollama-dev-health.rule=PathPrefix(`/ollama`) && Path(`/ollama/health`)"
+      - "traefik.http.routers.ollama-dev-health.entrypoints=web"
+      - "traefik.http.routers.ollama-dev-health.priority=200"
+      - "traefik.http.routers.ollama-dev-health.middlewares=ollama-strip,ollama-health-rewrite"
       - "traefik.http.middlewares.ollama-strip.stripprefix.prefixes=/ollama"
       - "traefik.http.middlewares.ollama-health-rewrite.replacepath.path=/api/version"
       - "traefik.http.services.ollama-dev.loadbalancer.server.port=11434"
