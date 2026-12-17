@@ -82,6 +82,19 @@ ab und fusionieren sie zu einem Sprecher-Protokoll:
 POST /v1/transcript  { asr_download_url, diarize_download_url, speaker_names?, format? }
 ```
 
+## Ollama (`ollama/`)
+
+| Request | Auth | Hinweis |
+|---|---|---|
+| `GET /health` | ohne Key | Traefik-Rewrite auf `/api/version` (Ollama kennt kein `/health`) |
+| `GET /api/tags` | X-API-Key | installierte Modelle (leer ohne `make prefetch-ollama`) |
+| `POST /api/chat` | X-API-Key | braucht `ollamaChatModel` (Standard `qwen2.5:3b`), Timeout 120 s |
+
+Gegen Prod nur `GET /health` ausführen (AGENTS.md); der Chat-Request lädt auf CPU
+mehrere hundert MB RAM und ist vom Nutzer anzuordnen. Die Web-UI unter
+`https://chat.api.mybister.com` hat einen eigenen Login und ist hier nicht Teil
+der Collection.
+
 ## Assets
 
 | Datei | Verwendung |

@@ -1,4 +1,4 @@
-.PHONY: help up-prod up-dev down-prod down-dev up-careergraph-prod up-careergraph-dev down-careergraph-prod down-careergraph-dev local-asr local-diarization local-debug-processor prefetch-tts dev-service dev-service-stop test-e2e test-service registry dns dns-get dns-set dns-apply dns-sync dns-sync-apply dns-bulk dns-bulk-apply deploy-targets auth-list auth-unban auth-unban-all auth-sync auth-health auth-metrics auth-state auth-logs auth-restart-test
+.PHONY: help up-prod up-dev down-prod down-dev up-careergraph-prod up-careergraph-dev down-careergraph-prod down-careergraph-dev local-asr local-diarization local-debug-processor prefetch-tts prefetch-ollama dev-service dev-service-stop test-e2e test-service registry dns dns-get dns-set dns-apply dns-sync dns-sync-apply dns-bulk dns-bulk-apply deploy-targets auth-list auth-unban auth-unban-all auth-sync auth-health auth-metrics auth-state auth-logs auth-restart-test
 
 PROFILE ?= dev
 ACTION ?= up
@@ -33,6 +33,7 @@ help:
 	@echo "  down-careergraph-prod - Stop CareerGraph production services"
 	@echo "  down-careergraph-dev  - Stop CareerGraph development services"
 	@echo "  prefetch-tts      - Download XTTS v2 into the hf_cache volume (TTS_MODEL_ROOT), PROFILE=prod|dev"
+	@echo "  prefetch-ollama   - Download qwen2.5:3b + nomic-embed-text into ollama_models, PROFILE=prod|dev"
 	@echo ""
 	@echo "Einzelner Dev-Service (Traefik-Dev + ein Dienst, ohne den ganzen Stack):"
 	@echo "  make dev-service SERVICE=imageconvert   - bauen und unter /<SERVICE> starten"
@@ -156,6 +157,28 @@ prefetch-tts:
 	@SERVICE="tts"; if [ "$(PROFILE)" = "dev" ]; then SERVICE="tts-dev"; fi; \
 	docker compose --profile $(PROFILE) run --rm -T --no-deps $$SERVICE \
 		python -c "from huggingface_hub import snapshot_download; print(snapshot_download('coqui/XTTS-v2'))"
+
+# ---------------------------------------------------------------------------
+# Ollama-Modelle in die ollama_models-Volume laden (einmalig pro Host).
+#   make prefetch-ollama PROFILE=prod   (Deployment-Host b03, Image aus Docker Hub)
+#   make prefetch-ollama PROFILE=dev    (lokal, ollama-dev)
+# Laedt qwen2.5:3b (~2 GB) und nomic-embed-text (~270 MB) von registry.ollama.ai.
+# Die Namen entsprechen .env.example (OLLAMA_CHAT_MODEL / OLLAMA_EMBEDDINGS_MODEL)
+# und sind ueber diese Variablen ueberschreibbar.
+# ---------------------------------------------------------------------------
+OLLAMA_CHAT_MODEL ?= qwen2.5:3b
+OLLAMA_EMBEDDINGS_MODEL ?= nomic-embed-text
+
+prefetch-ollama:
+	@if [ "$(PROFILE)" != "prod" ] && [ "$(PROFILE)" != "dev" ]; then \
+		echo "Error: Invalid profile. Use PROFILE=prod or PROFILE=dev."; \
+		exit 1; \
+	fi
+	@SERVICE="ollama"; if [ "$(PROFILE)" = "dev" ]; then SERVICE="ollama-dev"; fi; \
+	for MODEL in $(OLLAMA_CHAT_MODEL) $(OLLAMA_EMBEDDINGS_MODEL); do \
+		echo "--- Pulling $$MODEL into $$SERVICE"; \
+		docker compose --profile $(PROFILE) run --rm -T --no-deps $$SERVICE pull $$MODEL || exit 1; \
+	done
 
 # ---------------------------------------------------------------------------
 # Einzelnen Dev-Service hochfahren

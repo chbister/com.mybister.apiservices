@@ -1,0 +1,12 @@
+meta {
+  name: ollama
+  type: folder
+  seq: 30
+}
+
+docs {
+  OLLAMA (ollama.api.mybister.com, X-API-Key via Collection-Auth).
+  /health laeuft ohne Key (Traefik-Router priority 100, Rewrite auf /api/version);
+  /api/* braucht X-API-Key. Der Chat-Request braucht ein installiertes Modell
+  (make prefetch-ollama) und ist gegen Prod nur auf ausdrueckliche Anweisung erlaubt.
+}

@@ -2532,6 +2532,158 @@ services:
           - crawler-link
 
 
+  # ---------------------------------------------------------------------------
+  # ollama – lokale LLM-Inferenz auf der CPU (b03, kein GPU):
+  #   GET  /health            ohne API-Key (eigener Router, Rewrite auf /api/version,
+  #                           denn Ollama kennt keinen /health-Endpunkt)
+  #   GET  /api/tags          installierte Modelle (X-API-Key)
+  #   POST /api/chat          Chat-Completion (X-API-Key)
+  #   POST /api/embeddings    Embeddings fuer RAG (X-API-Key)
+  # Prod: Host-Router ollama.api.mybister.com mit TLS + ForwardAuth; Dev:
+  # Pfad-Routing unter /ollama (kein Auth, wie alle *-dev).
+  # KEIN ports:-Eintrag: Das Modell-API ist ausschliesslich ueber Traefik und
+  # ueber das interne Netz 'app' (http://ollama:11434) erreichbar.
+  # Modelle liegen im Volume ollama_models; prefetch: make prefetch-ollama
+  # ---------------------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:${OLLAMA_DOCKER_TAG:-0.40.23}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.ollama.rule=Host(`ollama.api.mybister.com`)"
+      - "traefik.http.routers.ollama.entrypoints=websecure"
+      - "traefik.http.routers.ollama.tls=true"
+      - "traefik.http.routers.ollama.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ollama.middlewares=apikey-auth"
+      # /health auth-frei wie bei allen Services; Ollama kennt nur /api/version.
+      - "traefik.http.routers.ollama-health.rule=Host(`ollama.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.ollama-health.entrypoints=websecure"
+      - "traefik.http.routers.ollama-health.tls=true"
+      - "traefik.http.routers.ollama-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.ollama-health.priority=100"
+      - "traefik.http.routers.ollama-health.middlewares=ollama-health-rewrite"
+      - "traefik.http.routers.ollama-health.service=ollama"
+      - "traefik.http.middlewares.ollama-health-rewrite.replacepath.path=/api/version"
+      - "traefik.http.services.ollama.loadbalancer.server.port=11434"
+    expose:
+      - "11434"
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"
+      # Ein Modell gleichzeitig, nach KEEP_ALIVE entladen -> RAM-Bedarf begrenzt.
+      OLLAMA_KEEP_ALIVE: "${OLLAMA_KEEP_ALIVE:-5m}"
+      OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-1}"
+      OLLAMA_MAX_LOADED_MODELS: "${OLLAMA_MAX_LOADED_MODELS:-1}"
+      OLLAMA_MAX_QUEUE: "${OLLAMA_MAX_QUEUE:-8}"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+    profiles: [ "prod" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - ollama-link
+
+  ollama-dev:
+    image: ollama/ollama:${OLLAMA_DOCKER_TAG:-0.40.23}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      # Zwei Router: der Health-Rewrite darf NIE auf /api/* greifen, sonst
+      # landet jeder Dev-Request auf /api/version (CI-Fund 2026-12-17).
+      - "traefik.http.routers.ollama-dev.rule=PathPrefix(`/ollama`) && !Path(`/ollama/health`)"
+      - "traefik.http.routers.ollama-dev.entrypoints=web"
+      - "traefik.http.routers.ollama-dev.middlewares=ollama-strip"
+      - "traefik.http.routers.ollama-dev-health.rule=PathPrefix(`/ollama`) && Path(`/ollama/health`)"
+      - "traefik.http.routers.ollama-dev-health.entrypoints=web"
+      - "traefik.http.routers.ollama-dev-health.priority=200"
+      - "traefik.http.routers.ollama-dev-health.middlewares=ollama-strip,ollama-health-rewrite"
+      - "traefik.http.middlewares.ollama-strip.stripprefix.prefixes=/ollama"
+      - "traefik.http.middlewares.ollama-health-rewrite.replacepath.path=/api/version"
+      - "traefik.http.services.ollama-dev.loadbalancer.server.port=11434"
+    expose:
+      - "11434"
+    environment:
+      OLLAMA_HOST: "0.0.0.0:11434"
+      OLLAMA_KEEP_ALIVE: "${OLLAMA_KEEP_ALIVE:-5m}"
+      OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-1}"
+      OLLAMA_MAX_LOADED_MODELS: "${OLLAMA_MAX_LOADED_MODELS:-1}"
+      OLLAMA_MAX_QUEUE: "${OLLAMA_MAX_QUEUE:-8}"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+    profiles: [ "dev" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - ollama-link
+
+  # ---------------------------------------------------------------------------
+  # chat – Open WebUI (Web-Interface fuer Menschen, Service-ID/Host 'chat'):
+  #   GET  /health            ohne Auth (eigener Traefik-Router, priority 100)
+  #   GET  /                  Login-Seite und Chat-Oberfläche
+  # Auth-Modell BEWUSST anders als die API-Suite: kein ForwardAuth, sondern der
+  # eigene Login von Open WebUI (erster Account wird Admin, danach
+  # ENABLE_SIGNUP=false und DEFAULT_USER_ROLE=pending). Der Router traegt
+  # zusaetzlich einen Rate-Limit als Brute-Force-Schutz fuer Login/Signup.
+  # Ollama wird intern ueber http://ollama:11434 (Netz 'app') angesprochen –
+  # der Browser erreicht das Modell-API nur ueber ollama.api.mybister.com.
+  # ---------------------------------------------------------------------------
+  chat:
+    image: ghcr.io/open-webui/open-webui:${OPEN_WEBUI_DOCKER_TAG:-v0.14.1}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${EDGE_NETWORK_NAME:-dev-shared-network}"
+      - "traefik.http.routers.chat.rule=Host(`chat.api.mybister.com`)"
+      - "traefik.http.routers.chat.entrypoints=websecure"
+      - "traefik.http.routers.chat.tls=true"
+      - "traefik.http.routers.chat.tls.certresolver=letsencrypt"
+      # KEINE apikey-auth-Middleware: Schutz ueber den Open-WebUI-Login.
+      - "traefik.http.routers.chat.middlewares=chat-ratelimit"
+      - "traefik.http.middlewares.chat-ratelimit.ratelimit.average=${CHAT_RATELIMIT_AVERAGE:-120}"
+      - "traefik.http.middlewares.chat-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.chat-ratelimit.ratelimit.burst=${CHAT_RATELIMIT_BURST:-50}"
+      - "traefik.http.routers.chat-health.rule=Host(`chat.api.mybister.com`) && Path(`/health`)"
+      - "traefik.http.routers.chat-health.entrypoints=websecure"
+      - "traefik.http.routers.chat-health.tls=true"
+      - "traefik.http.routers.chat-health.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.chat-health.priority=100"
+      - "traefik.http.routers.chat-health.service=chat"
+      - "traefik.http.services.chat.loadbalancer.server.port=8080"
+    expose:
+      - "8080"
+    environment:
+      # Intern, ohne Auth – der Browser bekommt das Modell-API nie direkt.
+      OLLAMA_BASE_URL: "http://ollama:11434"
+      WEBUI_URL: "https://chat.api.mybister.com"
+      CORS_ALLOW_ORIGIN: "https://chat.api.mybister.com"
+      # Muss in der Host-Env (env.apiservices) gesetzt sein: ohne stabilen Key
+      # sind alle Nutzer nach jedem Container-Neustart ausgeloggt.
+      WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY:-}"
+      # Nach dem ersten Admin-Account auf "false" stellen (Admin-Panel gewinnt
+      # gegen die Env, siehe Open-WebUI PersistentConfig).
+      ENABLE_SIGNUP: "${OPEN_WEBUI_ENABLE_SIGNUP:-true}"
+      DEFAULT_USER_ROLE: "${OPEN_WEBUI_DEFAULT_USER_ROLE:-pending}"
+      RAG_EMBEDDING_ENGINE: "ollama"
+      RAG_EMBEDDING_MODEL: "${OLLAMA_EMBEDDINGS_MODEL:-nomic-embed-text}"
+      DO_NOT_TRACK: "true"
+      SCARF_NO_ANALYTICS: "true"
+      ANONYMIZED_TELEMETRY: "false"
+      ENABLE_OPENAI_API: "false"
+    volumes:
+      - open_webui_data:/app/backend/data
+    depends_on:
+      - ollama
+    restart: unless-stopped
+    profiles: [ "prod" ]
+    networks:
+      edge:
+      app:
+        aliases:
+          - chat-link
+
+
 volumes:
   hf_cache:
   paddle_cache:
@@ -2546,6 +2698,8 @@ volumes:
   media_jobs:
   audiosplit_data:
   apikey_auth_data:
+  ollama_models:
+  open_webui_data:
 networks:
   edge:
     external: true
