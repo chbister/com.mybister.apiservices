@@ -40,6 +40,20 @@ def _split(raw: str) -> list:
     return [service.strip() for service in raw.split(",") if service.strip()]
 
 
+def health_ok(service: str, response: httpx.Response) -> bool:
+    """Interpret a /health response.
+
+    Ollama has no health endpoint of its own: Traefik rewrites /health to
+    /api/version, so the payload is {"version": ...} instead of {"status": "ok"}.
+    """
+    if response.status_code != 200:
+        return False
+    data = response.json()
+    if service == "ollama":
+        return "version" in data
+    return data.get("status") == "ok"
+
+
 def e2e_scope():
     """Services whose E2E tests may run, or None for "run all of them".
 
@@ -111,12 +125,10 @@ def wait_for_all_services():
             try:
                 # We use a short timeout for the health check itself
                 response = httpx.get(url, timeout=2.0)
-                if response.status_code == 200:
-                    data = response.json()
-                    if data.get("status") == "ok":
-                        elapsed = int(time.time() - start_time)
-                        print(f"[Readiness] {service} is healthy after {elapsed} seconds")
-                        continue
+                if health_ok(service, response):
+                    elapsed = int(time.time() - start_time)
+                    print(f"[Readiness] {service} is healthy after {elapsed} seconds")
+                    continue
             except Exception:
                 # Ignore connection errors while waiting
                 pass
